@@ -31,6 +31,10 @@ public final class ParkourController {
     private boolean forwardWas, groundWas;
     private int jumpBuffer, coyote, leapTimer, climbTicks;
     private double lastSpeed;
+    private boolean runWas;
+    private int rollWindow, rollCooldown;
+    private double peakY;
+    private Vec3d rollDir;
     private ClientPlayerEntity owner;
     private boolean over, jumpWas, slideWas;
     private double entrySpeed;
@@ -56,6 +60,8 @@ public final class ParkourController {
             owner = p;
             state = ParkourState.NONE;
             ledge = null;
+            peakY = p.getY();
+            rollWindow = 0;
             ticks = 0;
         }
         if (p.getAbilities().flying || p.isFallFlying() || p.isTouchingWater() || p.isInLava()
@@ -75,6 +81,17 @@ public final class ParkourController {
         if (jumpPressed) jumpBuffer = 5; else if (jumpBuffer > 0) jumpBuffer--;
         if (p.isOnGround()) coyote = 5; else if (coyote > 0) coyote--;
         if (leapTimer > 0) leapTimer--;
+        // кувырок: нажать бег (Shift) незадолго до удара о землю
+        boolean run = ParkourClient.runHeld();
+        if (rollWindow > 0) rollWindow--;
+        if (rollCooldown > 0) rollCooldown--;
+        if (run && !runWas && !p.isOnGround() && p.getVelocity().y < -0.1 && rollCooldown == 0) {
+            rollWindow = ROLL_WINDOW;
+            rollCooldown = 20; // спам клавишей не помогает
+        }
+        runWas = run;
+        if (p.isOnGround() || state.offGround()) peakY = p.getY();
+        else peakY = Math.max(peakY, p.getY());
         slideWas = slide;
         if (regrabDelay > 0) regrabDelay--;
         if (p.isOnGround()) lastWallSide = 0;
@@ -89,8 +106,10 @@ public final class ParkourController {
             case CLIMB -> tickClimb(p, jumpPressed);
             case HANG -> tickHang(p, jumpPressed, forwardPressed, slide);
             case WALLRUN -> tickWallrun(p, jumpPressed);
+            case ROLL -> tickRoll(p);
             default -> tickFree(p, jumpPressed, slidePressed, slide);
         }
+        if (p.isOnGround() && rollWindow > 0 && peakY - p.getY() > 3.0) startRoll(p);
         lastSpeed = p.getVelocity().horizontalLength();
         groundWas = p.isOnGround();
         p.updateLimbs(false);
@@ -249,6 +268,27 @@ public final class ParkourController {
             double exit = p.input.movementForward > 0 ? Math.min(entrySpeed, running ? RUN_SPEED : WALK_SPEED) : 0;
             p.setVelocity(d.getOffsetX() * exit, 0, d.getOffsetZ() * exit);
             lastSpeed = exit;
+            set(p, ParkourState.NONE);
+        }
+    }
+
+    private void startRoll(ClientPlayerEntity p) {
+        rollWindow = 0;
+        // пакет уходит раньше пакета о приземлении, поэтому сервер отменит урон
+        if (ClientPlayNetworking.canSend(ParkourMod.ROLL_PACKET)) {
+            ClientPlayNetworking.send(ParkourMod.ROLL_PACKET, PacketByteBufs.create());
+        }
+        rollDir = Vec3d.fromPolar(0, p.getYaw());
+        set(p, ParkourState.ROLL);
+    }
+
+    private void tickRoll(ClientPlayerEntity p) {
+        double speed = 0.3 * (1.0 - 0.4 * ticks / ROLL_TICKS);
+        p.setVelocity(rollDir.x * speed, p.getVelocity().y, rollDir.z * speed);
+        p.move(MovementType.SELF, p.getVelocity());
+        p.setVelocity(p.getVelocity().x, (p.getVelocity().y - 0.08) * 0.98, p.getVelocity().z);
+        if (ticks >= ROLL_TICKS) {
+            if (p.input.movementForward <= 0) p.setVelocity(0, p.getVelocity().y, 0);
             set(p, ParkourState.NONE);
         }
     }

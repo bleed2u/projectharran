@@ -30,6 +30,7 @@ public final class CameraEffects {
             case VAULT -> { float s = MathHelper.sin(Math.min(1, c.ticks / 9f) * MathHelper.PI); rollTarget = 9f * s; leanTarget = 8f * s; }
             case PULLUP -> leanTarget = 14f * MathHelper.sin(Math.min(1, c.ticks / 11f) * MathHelper.PI);
             case CLIMB -> { rollTarget = 2.5f * MathHelper.sin(c.ticks * 0.9f); leanTarget = -5f; }
+            case ROLL -> rollTarget = 0;
             default -> { }
         }
         roll += (rollTarget - roll) * 0.2f;
@@ -55,6 +56,13 @@ public final class CameraEffects {
         float ph = MathHelper.lerp(td, prevPhase, phase);
         float a = MathHelper.lerp(td, prevAmount, amount);
         float bob = Math.abs(MathHelper.sin(ph)) * a * a * 1.4f * ParkourConfig.CAMERA_SHAKE;
+        ParkourController c = ParkourController.INSTANCE;
+        if (c.state == ParkourState.ROLL) { // полный оборот взгляда вперёд
+            float t = MathHelper.clamp((c.ticks + td) / ParkourConfig.ROLL_TICKS, 0, 1);
+            bob += ParkourConfig.ROLL_CAMERA_SPIN
+                    ? 360f * t * t * (3 - 2 * t)
+                    : 35f * MathHelper.sin(t * MathHelper.PI);
+        }
         return bob + MathHelper.lerp(td, prevDip, dip) + MathHelper.lerp(td, prevLean, lean);
     }
 }

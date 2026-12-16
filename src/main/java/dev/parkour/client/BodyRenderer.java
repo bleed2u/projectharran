@@ -23,7 +23,8 @@ public final class BodyRenderer {
         MinecraftClient mc = MinecraftClient.getInstance();
         ClientPlayerEntity p = mc.player;
         if (p == null || ctx.consumers() == null || ctx.camera().isThirdPerson() || ctx.camera().getFocusedEntity() != p
-                || p.isSpectator() || p.isInvisible() || p.isSleeping() || p.isFallFlying() || p.isTouchingWater()) return;
+                || p.isSpectator() || p.isInvisible() || p.isSleeping() || p.isFallFlying() || p.isTouchingWater()
+                || ParkourController.INSTANCE.state == ParkourState.ROLL) return;
 
         ParkourController c = ParkourController.INSTANCE;
         float td = ctx.tickDelta();

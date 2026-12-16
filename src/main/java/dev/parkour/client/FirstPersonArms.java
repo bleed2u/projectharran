@@ -18,6 +18,7 @@ import org.joml.Vector3f;
  */
 public final class FirstPersonArms {
     private static final Vector3f[] smooth = { new Vector3f(0.45f, -0.9f, -0.5f), new Vector3f(-0.45f, -0.9f, -0.5f) };
+    private static final Vector3f[] smoothDir = { new Vector3f(0, 0, -1), new Vector3f(0, 0, -1) };
     private static long lastNanos;
 
     public static boolean shouldReplaceHands(ClientPlayerEntity p) {
@@ -88,6 +89,10 @@ public final class FirstPersonArms {
                     hand = new Vector3f(0.33f * s, -0.02f + 0.28f * w, -0.68f);
                     dir.set(-0.05f * s, 0.95f, -0.3f);
                 }
+                case ROLL -> { // руки прижаты перед грудью
+                    hand = new Vector3f(0.18f * s, -0.3f, -0.55f);
+                    dir.set(-0.6f * s, 0.3f, -0.6f);
+                }
                 case SLIDE -> {
                     if (s < 0) { // левая скользит по земле
                         hand = new Vector3f(-0.58f, -0.45f, -0.55f);
@@ -121,7 +126,8 @@ public final class FirstPersonArms {
                     && (c.state == ParkourState.PULLUP
                         || Math.abs(MathHelper.wrapDegrees(p.getYaw() - c.ledge.dir().asRotation())) <= 100);
             smooth[i].lerp(hand, planted && time > 4 ? 1 : blend);
-            draw(renderer, m, vc, p, light, s, smooth[i], dir.normalize(), twist);
+            smoothDir[i].lerp(dir.normalize(), blend).normalize();
+            draw(renderer, m, vc, p, light, s, smooth[i], smoothDir[i], twist);
         }
         vc.draw();
     }

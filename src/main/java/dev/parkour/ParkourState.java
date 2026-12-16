@@ -1,7 +1,7 @@
 package dev.parkour;
 
 public enum ParkourState {
-    NONE, SLIDE, VAULT, CLIMB, HANG, PULLUP, WALLRUN;
+    NONE, SLIDE, VAULT, CLIMB, HANG, PULLUP, WALLRUN, ROLL;
 
     /** Состояния, в которых тело держится за стену или блок. */
     public boolean offGround() {

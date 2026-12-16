@@ -1,5 +1,10 @@
 package dev.parkour.client;
 
+import dev.parkour.ParkourHolder;
+import dev.parkour.ParkourMod;
+import dev.parkour.ParkourState;
+import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationAccess;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
@@ -26,10 +31,29 @@ public class ParkourClient implements ClientModInitializer {
                 "key.parkour.slide", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, "category.parkour"));
 
         BodyRenderer.register();
+        PlayerAnimationAccess.REGISTER_ANIMATION_EVENT.register((player, stack) ->
+                stack.addAnimLayer(1000, new ParkourAnimation(player)));
+        ClientPlayNetworking.registerGlobalReceiver(ParkourMod.SYNC_PACKET, (mc, handler, buf, sender) -> {
+            int entityId = buf.readInt();
+            int state = buf.readByte();
+            mc.execute(() -> {
+                if (mc.world != null && mc.world.getEntityById(entityId) instanceof ParkourHolder holder
+                        && state >= 0 && state < ParkourState.values().length) {
+                    holder.parkour$setState(ParkourState.values()[state]);
+                }
+            });
+        });
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             setupKeys(mc);
-            if (mc.player != null && !mc.isPaused()) CameraEffects.tick(mc.player);
+            if (mc.player != null && !mc.isPaused()) {
+                CameraEffects.tick(mc.player);
+                // в висе тело остаётся лицом к стене, куда бы мы ни смотрели
+                ParkourController c = ParkourController.INSTANCE;
+                if ((c.state == ParkourState.HANG || c.state == ParkourState.PULLUP) && c.ledge != null) {
+                    mc.player.bodyYaw = mc.player.prevBodyYaw = c.ledge.dir().asRotation();
+                }
+            }
         });
     }
 

@@ -14,8 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class PlayerEntityModelMixin {
     @Inject(method = "setAngles(Lnet/minecraft/entity/LivingEntity;FFFFF)V", at = @At("TAIL"))
     private void parkour$body(LivingEntity entity, float a, float b, float c, float d, float e, CallbackInfo ci) {
-        if (!BodyRenderer.rendering) return;
         PlayerEntityModel<?> m = (PlayerEntityModel<?>) (Object) this;
+        if (!BodyRenderer.rendering) return;
         boolean slide = ParkourController.INSTANCE.state == ParkourState.SLIDE;
         m.head.visible = m.hat.visible = false;
         if (slide) {
