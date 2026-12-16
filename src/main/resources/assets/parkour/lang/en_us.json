@@ -1,1 +1,9 @@
-{"key.parkour.slide":"Slide","category.parkour":"Parkour"}
+{
+  "key.parkour.slide": "Slide",
+  "category.parkour": "Parkour",
+  "menu.parkour.continue": "CONTINUE",
+  "menu.parkour.single": "SINGLEPLAYER",
+  "menu.parkour.multi": "MULTIPLAYER",
+  "menu.parkour.options": "SETTINGS",
+  "menu.parkour.quit": "QUIT GAME"
+}
