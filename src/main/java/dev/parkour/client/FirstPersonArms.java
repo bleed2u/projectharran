@@ -28,6 +28,11 @@ public final class FirstPersonArms {
         return empty && !p.handSwinging && CameraEffects.amount > 0.6f;
     }
 
+    /** При ходьбе с пустыми руками перед камерой ничего нет. */
+    public static boolean shouldHideHands(ClientPlayerEntity p) {
+        return p.getMainHandStack().isEmpty() && p.getOffHandStack().isEmpty() && !p.handSwinging;
+    }
+
     public static void render(float td, MatrixStack m, VertexConsumerProvider.Immediate vc,
                               ClientPlayerEntity p, int light) {
         ParkourController c = ParkourController.INSTANCE;
@@ -57,6 +62,17 @@ public final class FirstPersonArms {
                     }
                 }
                 case HANG -> {
+                    float turn = MathHelper.wrapDegrees(p.getYaw() - c.ledge.dir().asRotation());
+                    if (Math.abs(turn) > 100) {
+                        if (s == (turn < 0 ? -1 : 1)) { // свободная рука тянется вперёд, к новому краю
+                            hand = new Vector3f(0.22f * s, -0.2f + 0.02f * MathHelper.sin((p.age + td) * 0.15f), -0.85f);
+                            dir.set(-0.12f * s, 0.2f, -1f);
+                        } else {                        // другая держится позади сбоку
+                            hand = new Vector3f(0.68f * s, -0.2f, -0.55f);
+                            dir.set(0.75f * s, 0.25f, -0.45f);
+                        }
+                        break;
+                    }
                     float move = Math.signum(p.input.movementSideways);
                     float lift = move != 0 ? Math.max(0, MathHelper.sin((p.age + td) * 0.7f) * s) * 0.08f : 0;
                     hand = onLedge(mc, c, 0.08, -s * 0.3);
@@ -101,7 +117,9 @@ public final class FirstPersonArms {
                 }
             }
             // плавный переход между позами; на краю рука приклеена к блоку
-            boolean planted = c.state == ParkourState.HANG || c.state == ParkourState.PULLUP;
+            boolean planted = (c.state == ParkourState.HANG || c.state == ParkourState.PULLUP)
+                    && (c.state == ParkourState.PULLUP
+                        || Math.abs(MathHelper.wrapDegrees(p.getYaw() - c.ledge.dir().asRotation())) <= 100);
             smooth[i].lerp(hand, planted && time > 4 ? 1 : blend);
             draw(renderer, m, vc, p, light, s, smooth[i], dir.normalize(), twist);
         }

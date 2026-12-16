@@ -30,6 +30,16 @@ public final class Probe {
         return !p.getWorld().isSpaceEmpty(p, box);
     }
 
+    /** Есть ли впереди стена выше пояса на расстоянии до maxDist. */
+    public static boolean tallWall(ClientPlayerEntity p, Direction d, double maxDist) {
+        for (double dist = 0.15; dist <= maxDist; dist += 0.15) {
+            Vec3d at = p.getPos().add(d.getOffsetX() * dist, 0, d.getOffsetZ() * dist);
+            Box box = new Box(at.x - 0.25, at.y + 1.35, at.z - 0.25, at.x + 0.25, at.y + 1.75, at.z + 0.25);
+            if (!p.getWorld().isSpaceEmpty(p, box)) return true;
+        }
+        return false;
+    }
+
     /** Самый низкий край перед игроком с высотой от minH до maxH над ногами. */
     public static Ledge find(ClientPlayerEntity p, Direction d, double reach, double minH, double maxH) {
         Vec3d pos = p.getPos();

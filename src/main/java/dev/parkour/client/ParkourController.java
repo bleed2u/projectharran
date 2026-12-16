@@ -27,6 +27,10 @@ public final class ParkourController {
     public boolean running;
 
     private Vec3d from, to;
+    private Direction climbDir;
+    private boolean forwardWas, groundWas;
+    private int jumpBuffer, coyote, leapTimer, climbTicks;
+    private double lastSpeed;
     private ClientPlayerEntity owner;
     private boolean over, jumpWas, slideWas;
     private double entrySpeed;
@@ -66,6 +70,11 @@ public final class ParkourController {
         boolean slide = ParkourClient.slideKey.isPressed();
         boolean slidePressed = slide && !slideWas;
         jumpWas = jump;
+        boolean forwardPressed = p.input.movementForward > 0 && !forwardWas;
+        forwardWas = p.input.movementForward > 0;
+        if (jumpPressed) jumpBuffer = 5; else if (jumpBuffer > 0) jumpBuffer--;
+        if (p.isOnGround()) coyote = 5; else if (coyote > 0) coyote--;
+        if (leapTimer > 0) leapTimer--;
         slideWas = slide;
         if (regrabDelay > 0) regrabDelay--;
         if (p.isOnGround()) lastWallSide = 0;
@@ -78,10 +87,12 @@ public final class ParkourController {
         switch (state) {
             case VAULT, PULLUP -> tickVault(p);
             case CLIMB -> tickClimb(p, jumpPressed);
-            case HANG -> tickHang(p, jumpPressed, slide);
+            case HANG -> tickHang(p, jumpPressed, forwardPressed, slide);
             case WALLRUN -> tickWallrun(p, jumpPressed);
             default -> tickFree(p, jumpPressed, slidePressed, slide);
         }
+        lastSpeed = p.getVelocity().horizontalLength();
+        groundWas = p.isOnGround();
         p.updateLimbs(false);
         return true;
     }
@@ -96,24 +107,32 @@ public final class ParkourController {
         running = ParkourClient.runHeld() && fwd > 0 && !p.isSneaking() && p.getHungerManager().getFoodLevel() > 6;
         p.setSprinting(running);
 
-        // Препятствия
-        if (fwd > 0 && !p.isSneaking() && state != ParkourState.SLIDE) {
-            Probe.Ledge low = Probe.find(p, dir, running ? 0.9 : 0.4, 0.65, 1.3);
-            if (low != null && !isStair(p, low) && (jumpPressed || (running && ground && speed > 0.18))) {
+        // Препятствия: только по пробелу (нажатие чуть заранее тоже засчитывается)
+        if (jumpBuffer > 0 && fwd > 0 && !p.isSneaking() && state != ParkourState.SLIDE) {
+            Probe.Ledge low = Probe.find(p, dir, running ? 0.75 : 0.55, 0.65, 1.3);
+            if (low != null && !isStair(p, low)) {
+                jumpBuffer = 0;
                 startVault(p, low, speed);
                 return;
             }
-            if (jumpPressed && Probe.wall(p, dir, 0.45)) {
-                entrySpeed = speed;
+            if (Probe.tallWall(p, dir, running ? 1.5 : 1.0)) {
+                jumpBuffer = 0;
                 ledge = null;
+                climbDir = dir;
+                climbTicks = 0;
                 set(p, ParkourState.CLIMB);
                 return;
             }
-            // ловим край в падении
-            if (!ground && v.y < 0 && regrabDelay == 0) {
-                Probe.Ledge high = Probe.find(p, dir, 0.35, 1.3, 2.0);
-                if (high != null) { grab(p, high); return; }
-            }
+        }
+        // ловим край в падении (после отпрыгивания из виса W не нужен)
+        if (!ground && v.y < 0 && regrabDelay == 0 && (fwd > 0 || leapTimer > 0) && !p.isSneaking()) {
+            Probe.Ledge high = Probe.find(p, dir, 0.45, 1.3, 2.0);
+            if (high != null) { leapTimer = 0; grab(p, high); return; }
+        }
+        // прыжок сразу после схода с края
+        if (jumpPressed && !ground && coyote > 0 && v.y <= 0 && state == ParkourState.NONE) {
+            coyote = 0;
+            v = new Vec3d(v.x, 0.42, v.z);
         }
 
         // Бег по стене
@@ -151,6 +170,15 @@ public final class ParkourController {
         if (p.isUsingItem()) max *= 0.4;
 
         Vec3d h = new Vec3d(v.x, 0, v.z);
+        // ванильный рывок при прыжке с разбега убираем
+        if (ground && v.y > 0.3 && h.length() > Math.max(lastSpeed, max)) {
+            h = h.normalize().multiply(Math.max(lastSpeed, max));
+        }
+        // приземление: без клавиш почти сразу останавливаемся
+        if (ground && !groundWas && state == ParkourState.NONE) {
+            if (wish.lengthSquared() == 0) h = h.multiply(0.2);
+            else if (h.length() > max) h = h.normalize().multiply(max);
+        }
         if (state == ParkourState.SLIDE) {
             h = h.multiply(SLIDE_FRICTION).add(wish.multiply(0.004));
             if (p.getY() < p.prevY - 0.05) h = h.multiply(1.08); // разгон вниз по склону
@@ -159,6 +187,7 @@ public final class ParkourController {
             float slip = p.getWorld().getBlockState(below).getBlock().getSlipperiness();
             double grip = slip > 0.6f ? 0.2 : 1.0; // лёд
             double rate = (wish.lengthSquared() > 0 ? ACCEL : BRAKE) * grip;
+            if (h.dotProduct(wish) < 0) rate *= 2; // резкий разворот: упираемся ногами
             h = approach(h, wish.multiply(max), rate);
         } else if (wish.lengthSquared() > 0) {
             // в воздухе инерция сохраняется, управление слабое
@@ -166,7 +195,7 @@ public final class ParkourController {
             h = h.add(wish.multiply(AIR_CONTROL));
             if (h.length() > cap) h = h.normalize().multiply(cap);
         } else {
-            h = h.multiply(0.99);
+            h = h.multiply(0.92);
         }
         if (h.length() > MAX_SPEED) h = h.normalize().multiply(MAX_SPEED);
 
@@ -217,22 +246,29 @@ public final class ParkourController {
         p.move(MovementType.SELF, p.getVelocity());
         if (t >= 1.0) {
             Direction d = ledge.dir();
-            p.setVelocity(d.getOffsetX() * entrySpeed, 0, d.getOffsetZ() * entrySpeed);
+            double exit = p.input.movementForward > 0 ? Math.min(entrySpeed, running ? RUN_SPEED : WALK_SPEED) : 0;
+            p.setVelocity(d.getOffsetX() * exit, 0, d.getOffsetZ() * exit);
+            lastSpeed = exit;
             set(p, ParkourState.NONE);
         }
     }
 
     private void tickClimb(ClientPlayerEntity p, boolean jumpPressed) {
-        Direction dir = p.getHorizontalFacing();
+        Direction dir = climbDir;
+        boolean touching = Probe.wall(p, dir, 0.15);
+        if (touching) climbTicks++;
         Probe.Ledge l = Probe.find(p, dir, 0.45, 1.3, 1.95);
         if (l != null) { grab(p, l); return; }
-        if (ticks > CLIMB_TICKS || p.input.movementForward <= 0 || !Probe.wall(p, dir, 0.45)) {
+        boolean lost = !touching && (climbTicks > 0 || ticks > 9);
+        if (lost || climbTicks > CLIMB_TICKS || p.input.movementForward <= 0) {
             regrabDelay = 4;
             set(p, ParkourState.NONE);
             return;
         }
-        double up = CLIMB_SPEED * (1.0 - 0.6 * ticks / CLIMB_TICKS);
-        p.setVelocity(dir.getOffsetX() * 0.05, up, dir.getOffsetZ() * 0.05);
+        // сначала добегаем до стены, потом бежим по ней вверх
+        double up = touching ? CLIMB_SPEED * (1.0 - 0.6 * climbTicks / CLIMB_TICKS) : 0.17;
+        double ahead = touching ? 0.05 : 0.28;
+        p.setVelocity(dir.getOffsetX() * ahead, up, dir.getOffsetZ() * ahead);
         p.move(MovementType.SELF, p.getVelocity());
     }
 
@@ -242,15 +278,17 @@ public final class ParkourController {
         set(p, ParkourState.HANG);
     }
 
-    private void tickHang(ClientPlayerEntity p, boolean jumpPressed, boolean slide) {
+    private void tickHang(ClientPlayerEntity p, boolean jumpPressed, boolean forwardPressed, boolean slide) {
         Direction d = ledge.dir();
         float side = Math.signum(p.input.movementSideways);
         float lookOff = Math.abs(MathHelper.wrapDegrees(p.getYaw() - d.asRotation()));
 
-        if (jumpPressed && lookOff > 70) {          // отпрыгнуть туда, куда смотрим
+        if (jumpPressed && lookOff > 100) {          // отпрыгнуть туда, куда смотрим
             Vec3d look = Vec3d.fromPolar(0, p.getYaw());
             p.setVelocity(look.x * 0.36, 0.45, look.z * 0.36);
             regrabDelay = 8;
+            leapTimer = 30;
+            jumpBuffer = 0;
             set(p, ParkourState.NONE);
             return;
         }
@@ -259,12 +297,13 @@ public final class ParkourController {
             set(p, ParkourState.NONE);
             return;
         }
-        if (ticks > 4 && (jumpPressed || p.input.movementForward > 0 && lookOff < 60 && p.getPitch() < -10)) {
+        if (ticks > 3 && lookOff <= 100 && (jumpPressed || forwardPressed)) { // залезть: W или пробел
             from = p.getPos();
             to = ledge.at(from, 0.4, 0, ledge.top());
             over = false;
-            entrySpeed = 0.1;
+            entrySpeed = 0;
             duration = 11;
+            jumpBuffer = 0;
             set(p, ParkourState.PULLUP);
             return;
         }

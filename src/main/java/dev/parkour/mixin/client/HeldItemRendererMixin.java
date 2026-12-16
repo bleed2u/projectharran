@@ -23,6 +23,10 @@ public abstract class HeldItemRendererMixin {
             ci.cancel();
             return;
         }
+        if (FirstPersonArms.shouldHideHands(player)) {
+            ci.cancel();
+            return;
+        }
         // предмет в руке тоже покачивается в такт шагам
         float phase = MathHelper.lerp(tickDelta, CameraEffects.prevPhase, CameraEffects.phase);
         float a = MathHelper.lerp(tickDelta, CameraEffects.prevAmount, CameraEffects.amount);

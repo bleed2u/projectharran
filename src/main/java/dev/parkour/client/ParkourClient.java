@@ -25,6 +25,8 @@ public class ParkourClient implements ClientModInitializer {
         slideKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.parkour.slide", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, "category.parkour"));
 
+        BodyRenderer.register();
+
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             setupKeys(mc);
             if (mc.player != null && !mc.isPaused()) CameraEffects.tick(mc.player);

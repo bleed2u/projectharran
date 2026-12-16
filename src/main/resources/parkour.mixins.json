@@ -3,6 +3,6 @@
   "package": "dev.parkour.mixin",
   "compatibilityLevel": "JAVA_17",
   "mixins": ["PlayerEntityMixin", "ServerPlayNetworkHandlerAccessor"],
-  "client": ["client.TravelMixin", "client.GameRendererMixin", "client.HeldItemRendererMixin"],
+  "client": ["client.TravelMixin", "client.GameRendererMixin", "client.HeldItemRendererMixin", "client.PlayerEntityModelMixin", "client.ArmorFeatureRendererMixin", "client.HeldItemFeatureRendererMixin", "client.LivingEntityLeanMixin"],
   "injectors": { "defaultRequire": 1 }
 }
