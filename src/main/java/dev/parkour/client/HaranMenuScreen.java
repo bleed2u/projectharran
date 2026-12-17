@@ -23,8 +23,6 @@ import net.minecraft.util.math.MathHelper;
 import net.minecraft.util.math.RotationAxis;
 import net.minecraft.world.level.storage.LevelSummary;
 
-import java.util.Random;
-
 /** Главное меню Project Haran. */
 public class HaranMenuScreen extends Screen {
     /** Если положить сюда свою картинку, она заменит нарисованный город. */
@@ -35,6 +33,11 @@ public class HaranMenuScreen extends Screen {
     private PlayerEntityModel<LivingEntity> model;
     private Entry continueButton;
     private LevelSummary lastWorld;
+
+    private final HaranBackdrop backdrop = new HaranBackdrop();
+    private final IdlePose pose = new IdlePose();
+    /** Исходные точки крепления рук: из них считаем доворот торса. */
+    private float rightArmX, rightArmZ, leftArmX, leftArmZ;
 
     public HaranMenuScreen() {
         super(Text.literal("Project Haran"));
@@ -95,77 +98,51 @@ public class HaranMenuScreen extends Screen {
 
     @Override
     public void render(DrawContext g, int mouseX, int mouseY, float delta) {
-        double time = System.currentTimeMillis() / 1000.0;
-        if (customBg) g.drawTexture(CUSTOM_BG, 0, 0, 0, 0, width, height, width, height);
-        else drawCity(g, time);
-        g.fillGradient(0, 0, width, height, 0x22000000, 0x66000000);
-        drawRoof(g);
-        drawPlayer(g, time);
+        backdrop.render(g, width, height, mouseX, customBg, CUSTOM_BG);
+        g.fillGradient(0, 0, width, height, 0x10000000, 0x30000000);
+        drawPlayer(g, backdrop.time());
         drawTitle(g);
         super.render(g, mouseX, mouseY, delta);
     }
 
-    private void drawCity(DrawContext g, double time) {
-        g.fillGradient(0, 0, width, height, 0xFF38444F, 0xFFC4A882); // закатная дымка
-        int[] colors = { 0xFF7D7A76, 0xFF4C5257, 0xFF252B31 };
-        for (int layer = 0; layer < 3; layer++) {
-            Random r = new Random(41 + layer);
-            int base = height * (48 + layer * 14) / 100;
-            for (int x = -8; x < width; ) {
-                int w = 14 + r.nextInt(18 + layer * 12);
-                int top = base - r.nextInt(height / 4);
-                g.fill(x, top, x + w, height, colors[layer]);
-                if (r.nextBoolean()) g.fill(x + w / 3, top - 8, x + w / 3 + 2, top, colors[layer]); // антенны
-                if (layer > 0) {
-                    for (int wy = top + 5; wy < height; wy += 9) {
-                        for (int wx = x + 3; wx < x + w - 4; wx += 7) {
-                            if (r.nextInt(14) == 0) g.fill(wx, wy, wx + 3, wy + 4, 0xAAE8B45A);
-                        }
-                    }
-                }
-                x += w + r.nextInt(6);
-            }
-            g.fillGradient(0, base - 20, width, height, 0x00B8AA98, 0x55B8AA98); // туман
-        }
-        for (int i = 0; i < 9; i++) { // птицы
-            int x = (int) ((i * 97 + time * (8 + i % 3 * 4)) % (width + 20)) - 10;
-            int y = height / 10 + (i * 37) % (height / 3);
-            int wing = Math.sin(time * 6 + i) > 0 ? -1 : 1;
-            g.fill(x - 3, y + wing, x, y + wing + 1, 0xFF1A1D20);
-            g.fill(x, y, x + 2, y + 1, 0xFF1A1D20);
-            g.fill(x + 2, y + wing, x + 5, y + wing + 1, 0xFF1A1D20);
-        }
-    }
-
-    /** Край крыши из блоков под ногами персонажа. */
-    private void drawRoof(DrawContext g) {
-        int top = height * 88 / 100, size = Math.max(8, height / 18);
-        Random r = new Random(7);
-        for (int x = width * 64 / 100; x < width; x += size) {
-            for (int y = top; y < height; y += size) {
-                int shade = 0x40 + r.nextInt(20);
-                g.fill(x, y, x + size, y + size, 0xFF000000 | shade << 16 | (shade - 6) << 8 | (shade - 12));
-                g.fill(x, y, x + size, y + 1, 0x33FFFFFF);
-                g.fill(x, y, x + 1, y + size, 0x55000000);
-            }
-        }
-    }
-
+    /** Персонаж стоит на крыше спиной к зрителю: дышит, переносит вес, осматривает город. */
     private void drawPlayer(DrawContext g, double time) {
         if (model == null) {
             var layer = slim ? EntityModelLayers.PLAYER_SLIM : EntityModelLayers.PLAYER;
             model = new PlayerEntityModel<>(client.getEntityModelLoader().getModelPart(layer), slim);
             model.child = false;
+            rightArmX = model.rightArm.pivotX;
+            rightArmZ = model.rightArm.pivotZ;
+            leftArmX = model.leftArm.pivotX;
+            leftArmZ = model.leftArm.pivotZ;
         }
-        float breath = MathHelper.sin((float) time * 1.6f);
-        model.rightArm.roll = 0.1f + breath * 0.02f;
-        model.leftArm.roll = -0.1f - breath * 0.02f;
-        model.rightArm.pitch = 0.05f;
-        model.leftArm.pitch = -0.04f;
-        model.rightLeg.roll = 0.07f;
-        model.leftLeg.roll = -0.07f;
-        model.head.yaw = MathHelper.sin((float) time * 0.35f) * 0.35f; // осматривает город
+        pose.update(time, backdrop.gust());
+
+        // торс доворачивается вслед за взглядом: поворачиваем и руки вокруг оси тела
+        float twist = pose.torsoYaw, cos = MathHelper.cos(twist), sin = MathHelper.sin(twist);
+        model.body.yaw = twist;
+        model.body.pitch = pose.breath * 0.012f;
+        model.body.roll = pose.sway * 0.012f;
+        model.rightArm.pivotX = rightArmX * cos + rightArmZ * sin;
+        model.rightArm.pivotZ = -rightArmX * sin + rightArmZ * cos;
+        model.leftArm.pivotX = leftArmX * cos + leftArmZ * sin;
+        model.leftArm.pivotZ = -leftArmX * sin + leftArmZ * cos;
+        model.rightArm.yaw = twist;
+        model.leftArm.yaw = twist;
+
+        // руки: дыхание, лёгкое колыхание от порывов ветра, вес на одну ногу
+        float flutter = pose.gust * 0.05f;
+        model.rightArm.roll = 0.09f + pose.breath * 0.02f + flutter + pose.sway * 0.01f;
+        model.leftArm.roll = -0.09f - pose.breath * 0.02f - flutter + pose.sway * 0.01f;
+        model.rightArm.pitch = 0.04f + pose.breath * 0.015f;
+        model.leftArm.pitch = -0.03f - pose.breath * 0.015f;
+        model.rightLeg.roll = 0.06f + pose.sway * 0.02f;
+        model.leftLeg.roll = -0.06f + pose.sway * 0.02f;
+
+        model.head.yaw = pose.headYaw;
+        model.head.pitch = pose.headPitch;
         model.hat.copyTransform(model.head);
+        model.jacket.copyTransform(model.body);
         model.rightSleeve.copyTransform(model.rightArm);
         model.leftSleeve.copyTransform(model.leftArm);
         model.rightPants.copyTransform(model.rightLeg);
