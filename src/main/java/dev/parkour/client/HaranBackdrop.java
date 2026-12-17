@@ -132,7 +132,7 @@ final class HaranBackdrop {
             scroll(g, FOG, 200, fogC, ox, oy + 365 * s, s, extra, 0.42f * (0.85f + 0.15f * (float) Math.sin(clock * 0.31 + 2)));
             drawBirds(g, ox, oy, s, true);                                   // ближние - поверх города
             tile(g, TOWER, 224, SCENE_H, 0, 0, sh, sh, 1f);
-            cloth(g, 72 * sh, 104 * sh, sh, 28, 70, 1.3f);                   // красная ткань на башне
+            cloth(g, 6 * sh, 104 * sh, sh, 28, 70, 1.3f);                    // красная ткань на башне (левее логотипа)
             cloth(g, 40 * sh, 462 * sh, sh, 50, 70, 4.1f);
         }
 
@@ -336,6 +336,10 @@ final class HaranBackdrop {
         m.push();
         m.translate(x, y, 0f);
         m.scale(sx, sy, 1f);
+        // Блендинг включаем каждый раз: после любого g.fill() Minecraft сам его выключает,
+        // а drawTexture в 1.20.1 обратно не включает - полупрозрачные слои стали бы сплошными.
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
         RenderSystem.setShaderColor(1f, 1f, 1f, alpha);
         g.drawTexture(id, 0, 0, 0, 0, tw, th, tw, th);
         RenderSystem.setShaderColor(1f, 1f, 1f, 1f);

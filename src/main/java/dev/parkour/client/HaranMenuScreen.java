@@ -1,6 +1,7 @@
 package dev.parkour.client;
 
 import com.mojang.authlib.GameProfile;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.authlib.minecraft.MinecraftProfileTexture;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
@@ -162,35 +163,24 @@ public class HaranMenuScreen extends Screen {
         m.pop();
     }
 
-    // Собственные блочные буквы 5x7
-    private static final String[][] HARAN = {
-            { "X...X", "X...X", "X...X", "XXXXX", "X...X", "X...X", "X...X" },
-            { ".XXX.", "X...X", "X...X", "XXXXX", "X...X", "X...X", "X...X" },
-            { "XXXX.", "X...X", "X...X", "XXXX.", "X.X..", "X..X.", "X...X" },
-            { ".XXX.", "X...X", "X...X", "XXXXX", "X...X", "X...X", "X...X" },
-            { "X...X", "XX..X", "XX..X", "X.X.X", "X..XX", "X..XX", "X...X" },
-    };
+    /** Логотип: PROJECT / HARRAN (текстура рисуется tools/gen_menu_art.py). */
+    private static final Identifier LOGO = new Identifier("parkour", "textures/gui/menu/logo.png");
+    private static final int LOGO_W = 370, LOGO_H = 131;
 
     private void drawTitle(DrawContext g) {
-        int px = Math.max(2, Math.min(width / 90, height / 45));
-        int x = width / 12, y = height / 2 - 40 - px * 7;
-        int cx = x;
-        for (String[] letter : HARAN) {
-            for (int row = 0; row < 7; row++) {
-                int lean = (6 - row) * px / 3; // наклон вперёд, как на бегу
-                for (int col = 0; col < 5; col++) {
-                    if (letter[row].charAt(col) != 'X') continue;
-                    int bx = cx + col * px + lean, by = y + row * px;
-                    g.fill(bx + 2, by + 2, bx + px + 2, by + px + 2, 0x99000000);
-                    g.fill(bx, by, bx + px, by + px, row < 3 ? 0xFFFFD27A : row < 5 ? 0xFFF2A93B : 0xFFD9861F);
-                }
-            }
-            cx += px * 6;
-        }
-        g.drawTextWithShadow(textRenderer, "P  R  O  J  E  C  T", x + px * 2, y - 13, 0xFFF4EBDD);
-        for (int i = 0; i < 3; i++) { // след движения
-            g.fill(x + i * px * 3, y + px * 8 + i * 3, cx - px * (i + 1) * 3, y + px * 8 + i * 3 + 1, 0xAAF2A93B);
-        }
+        // ширина логотипа ~ треть экрана, но не выше доступного места над пунктами меню
+        float k = Math.min(width * 0.36f / LOGO_W, (height / 2f - 34) / LOGO_H);
+        float x = width / 12f - 14 * k;                  // в текстуре есть поле 14 px, выравниваем буквы по пунктам меню
+        float y = height / 2f - 24 - LOGO_H * k;
+        MatrixStack m = g.getMatrices();
+        m.push();
+        m.translate(x, y, 0f);
+        m.scale(k, k, 1f);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        g.drawTexture(LOGO, 0, 0, 0, 0, LOGO_W, LOGO_H, LOGO_W, LOGO_H);
+        m.pop();
     }
 
     @Override
