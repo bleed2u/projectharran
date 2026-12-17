@@ -51,8 +51,10 @@ public class ParkourClient implements ClientModInitializer {
             });
         });
 
+        HudRenderer.register();
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             setupKeys(mc);
+            if (mc.player == null) Stamina.I.reset(); else if (!mc.isPaused()) Stamina.I.tick();
             MeleeController.tick(mc);
             if (mc.currentScreen instanceof TitleScreen) mc.setScreen(new HaranMenuScreen());
             if (mc.player != null && !mc.isPaused()) {

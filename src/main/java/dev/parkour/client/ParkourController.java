@@ -123,7 +123,8 @@ public final class ParkourController {
         double speed = v.horizontalLength();
         Direction dir = p.getHorizontalFacing();
         boolean ground = p.isOnGround();
-        running = ParkourClient.runHeld() && fwd > 0 && !p.isSneaking() && p.getHungerManager().getFoodLevel() > 6;
+        running = ParkourClient.runHeld() && fwd > 0 && !p.isSneaking() && p.getHungerManager().getFoodLevel() > 6
+                && !Stamina.I.exhausted;   // выдохся - бегать нельзя
         p.setSprinting(running);
 
         // Препятствия: только по пробелу (нажатие чуть заранее тоже засчитывается)

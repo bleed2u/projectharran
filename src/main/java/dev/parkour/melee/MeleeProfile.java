@@ -23,7 +23,7 @@ public final class MeleeProfile {
     public final float lightKb, heavyKbMin, heavyKbMax;
     /** Дальность удара, блоков. */
     public final float reach;
-    /** Размер модели в руке (1.0 = диагональ спрайта в целый блок). */
+    /** Размер модели в руке (1.0 = исходный размер 3D-модели). */
     public final float scale;
     /** Урон брошенного оружия относительно обычного удара. */
     public final float throwMult;
@@ -31,7 +31,9 @@ public final class MeleeProfile {
     // общее для всех видов оружия
     public static final int SHOVE_TICKS = 10, SHOVE_HIT = 3, SHOVE_COOLDOWN = 14;
     public static final int THROW_TICKS = 9, THROW_RELEASE = 4;
-    public static final float SHOVE_REACH = 2.8f, SHOVE_KB = 1.6f;
+    public static final float SHOVE_REACH = 2.8f, SHOVE_KB = 0.55f;
+    /** Оглушение сильного удара, тики: при минимальном и полном заряде. Отбрасывания нет. */
+    public static final int STUN_MIN = 15, STUN_MAX = 45;
 
     private MeleeProfile(Style style, int lightTicks, int lightHit, int heavyTicks, int heavyHit, int holdThreshold,
                          int chargeFull, float heavyMin, float heavyMax, float lightKb, float heavyKbMin,
@@ -55,15 +57,19 @@ public final class MeleeProfile {
 
     /** Мачете: быстрое, лёгкое, широкая дуга. */
     public static final MeleeProfile MACHETE = new MeleeProfile(Style.SLASH,
-            7, 3, 11, 4, 6, 18, 1.4f, 2.0f, 0.4f, 0.7f, 1.2f, 3.4f, 0.65f, 0.9f);
+            7, 3, 11, 4, 6, 18, 1.4f, 2.0f, 0.4f, 0.0f, 0.0f, 3.4f, 0.95f, 0.9f);
 
     /** Бита: медленнее, тяжелее, сильно отбрасывает. */
     public static final MeleeProfile BAT = new MeleeProfile(Style.SMASH,
-            9, 4, 14, 6, 7, 22, 1.5f, 2.3f, 0.7f, 1.1f, 1.9f, 3.5f, 0.72f, 0.8f);
+            9, 4, 14, 6, 7, 22, 1.5f, 2.3f, 0.7f, 0.0f, 0.0f, 3.5f, 1.0f, 0.8f);
 
     /** Множитель урона сильного удара при заряде 0..1. */
     public float heavyMult(float charge) {
         return heavyMin + (heavyMax - heavyMin) * charge;
+    }
+
+    public static int stunTicks(float charge) {
+        return STUN_MIN + Math.round((STUN_MAX - STUN_MIN) * charge);
     }
 
     public float heavyKnockback(float charge) {

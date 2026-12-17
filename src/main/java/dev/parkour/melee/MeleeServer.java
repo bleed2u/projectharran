@@ -72,8 +72,11 @@ public final class MeleeServer {
         p.addExhaustion(0.1f);
 
         if (shove) { // толчок: почти без урона, зато отбрасывает и замедляет
+            Vec3d v0 = target.getVelocity();
             target.damage(source, 1.0f);
+            target.setVelocity(v0);                       // убираем отдачу самого урона, остаётся только слабый толчок
             target.takeKnockback(MeleeProfile.SHOVE_KB, dx, dz);
+            target.velocityModified = true;
             target.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, 30, 1), p);
             sound(world, p, SoundEvents.ITEM_SHIELD_BLOCK, 1.2f);
             return;
@@ -82,8 +85,17 @@ public final class MeleeServer {
         float base = (float) p.getAttributeValue(EntityAttributes.GENERIC_ATTACK_DAMAGE)
                 + EnchantmentHelper.getAttackDamage(stack, target.getGroup());
         float mult = heavy ? prof.heavyMult(charge) : 1f;
+        Vec3d vel0 = target.getVelocity();
         if (target.damage(source, base * mult)) {
-            target.takeKnockback(heavy ? prof.heavyKnockback(charge) : prof.lightKb, dx, dz);
+            if (heavy) { // сильный удар не отбрасывает, а оглушает
+                target.setVelocity(vel0);
+                target.velocityModified = true;
+                int stun = MeleeProfile.stunTicks(charge);
+                target.addStatusEffect(new StatusEffectInstance(StatusEffects.SLOWNESS, stun, 6), p);
+                target.addStatusEffect(new StatusEffectInstance(StatusEffects.WEAKNESS, stun, 1), p);
+            } else {
+                target.takeKnockback(prof.lightKb, dx, dz);
+            }
             stack.damage(1, p, pl -> pl.sendToolBreakStatus(Hand.MAIN_HAND));
             sound(world, p, heavy ? SoundEvents.ENTITY_PLAYER_ATTACK_STRONG : SoundEvents.ENTITY_PLAYER_ATTACK_KNOCKBACK, heavy ? 0.9f : 1.1f);
             if (heavy && world instanceof ServerWorld sw) {

@@ -84,13 +84,18 @@ public final class MeleeController {
             use = false;
             throwPressed = false;
         }
+        if (!Stamina.I.canAct() && MACHINE.state != MeleeMachine.State.CHARGE) { // выдохся: бить и бросать нельзя, блок можно
+            attack = false;
+            throwPressed = false;
+        }
         MACHINE.tick(profile, attack, use, throwPressed);
 
         switch (MACHINE.event) {
-            case MeleeMachine.E_LIGHT -> sendHit(MeleeNet.KIND_LIGHT, 0f);
-            case MeleeMachine.E_HEAVY -> sendHit(MeleeNet.KIND_HEAVY, MACHINE.charge);
-            case MeleeMachine.E_SHOVE -> sendHit(MeleeNet.KIND_SHOVE, 0f);
+            case MeleeMachine.E_LIGHT -> { sendHit(MeleeNet.KIND_LIGHT, 0f); Stamina.I.spend(Stamina.COST_LIGHT); }
+            case MeleeMachine.E_HEAVY -> { sendHit(MeleeNet.KIND_HEAVY, MACHINE.charge); Stamina.I.spend(Stamina.costHeavy(MACHINE.charge)); }
+            case MeleeMachine.E_SHOVE -> { sendHit(MeleeNet.KIND_SHOVE, 0f); Stamina.I.spend(Stamina.COST_SHOVE); }
             case MeleeMachine.E_THROW -> {
+                Stamina.I.spend(Stamina.COST_THROW);
                 if (ClientPlayNetworking.canSend(MeleeNet.THROW)) {
                     ClientPlayNetworking.send(MeleeNet.THROW, PacketByteBufs.create());
                 }

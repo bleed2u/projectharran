@@ -128,6 +128,7 @@ public final class FirstPersonArms {
             smooth[i].lerp(hand, planted && time > 4 ? 1 : blend);
             smoothDir[i].lerp(dir.normalize(), blend).normalize();
             draw(renderer, m, vc, p, light, s, smooth[i], smoothDir[i], twist);
+            if (s > 0) MeleeRenderer.drawHeld(m, vc, p, light, smooth[i], c.state);   // оружие остаётся в правой руке
         }
         vc.draw();
     }

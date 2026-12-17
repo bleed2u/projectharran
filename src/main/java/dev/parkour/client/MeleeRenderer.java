@@ -9,7 +9,7 @@ import net.minecraft.client.render.entity.PlayerEntityRenderer;
 import net.minecraft.client.render.model.json.ModelTransformationMode;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.item.ItemStack;
-import net.minecraft.util.math.RotationAxis;
+import net.minecraft.util.math.MathHelper;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
@@ -26,8 +26,8 @@ public final class MeleeRenderer {
     private static long lastNanos;
     /** Плечо относительно камеры, как в FirstPersonArms.fromShoulder. */
     private static final Vector3f SHOULDER = new Vector3f(0.38f, -0.75f, 0.1f);
-    /** Хват: в спрайте рукоять в пикселе (2.5, 13.5) из 16, то есть на (-0.344, -0.344) от центра. */
-    private static final float GRIP = 0.344f;
+    /** Хват: у 3D-модели рукоять на высоте 3.2/16 от низа, центр модели на 8/16, значит сдвиг вверх на 0.3. */
+    private static final float GRIP_SHIFT = (8f - 3.2f) / 16f;
 
     public static void render(float td, MatrixStack m, VertexConsumerProvider.Immediate vc, ClientPlayerEntity p, int light) {
         MinecraftClient mc = MinecraftClient.getInstance();
@@ -50,25 +50,65 @@ public final class MeleeRenderer {
             cur.approach(target, 1 - (float) Math.exp(-dt * target.rate));
         }
 
-        Vector3f hand = new Vector3f(cur.hx, cur.hy, cur.hz);
+        // качание при беге и шагах: в покое и блоке слабее, при ударах почти нет
+        float bobK = switch (MeleeController.MACHINE.state) {
+            case IDLE -> 1f;
+            case BLOCK -> 0.35f;
+            default -> 0.15f;
+        };
+        float a = MathHelper.lerp(td, CameraEffects.prevAmount, CameraEffects.amount);
+        float ph = MathHelper.lerp(td, CameraEffects.prevPhase, CameraEffects.phase);
+        float w = MathHelper.sin(ph);
+        float run = MathHelper.clamp((a - 0.55f) / 0.45f, 0, 1);
+        float bx = -0.07f * w * run * bobK;
+        float by = (-Math.abs(MathHelper.cos(ph)) * a * 0.06f + 0.17f * w * run) * bobK;
+        float bz = -0.17f * w * run * bobK;
+        float bobPitch = -12f * w * run * bobK;
+        float bobRoll = 3f * MathHelper.sin(ph) * a * bobK;
+
+        Vector3f hand = new Vector3f(cur.hx + bx, cur.hy + by, cur.hz + bz);
         Vector3f dir = new Vector3f(hand).sub(SHOULDER).normalize();
         PlayerEntityRenderer renderer = (PlayerEntityRenderer) mc.getEntityRenderDispatcher().<ClientPlayerEntity>getRenderer(p);
         FirstPersonArms.draw(renderer, m, vc, p, light, 1, hand, dir, 0f);
 
         ItemStack stack = MeleeController.shownStack;
         if (target.weaponVisible && !stack.isEmpty()) {
-            m.push();
-            m.translate(cur.hx, cur.hy, cur.hz);
-            m.multiply(new Quaternionf().rotationYXZ((float) Math.toRadians(cur.yaw), (float) Math.toRadians(cur.pitch),
-                    (float) Math.toRadians(cur.roll)));
-            float s = prof.scale;
-            m.scale(s, s, s);
-            m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(45f));   // диагональ спрайта -> вверх
-            m.translate(GRIP, GRIP, 0f);                                // рукоять в точку кисти
-            mc.getItemRenderer().renderItem(p, stack, ModelTransformationMode.NONE, false, m, vc, p.getWorld(), light,
-                    OverlayTexture.DEFAULT_UV, p.getId());
-            m.pop();
+            drawModel(m, vc, p, stack, light, hand, cur.yaw, cur.pitch + bobPitch, cur.roll + bobRoll, prof.scale);
         }
         vc.draw();
+    }
+
+    /** Рисует 3D-модель оружия: рукоять в точке кисти, клинок вдоль локальной оси +Y, затем поворот и размер. */
+    static void drawModel(MatrixStack m, VertexConsumerProvider vc, ClientPlayerEntity p, ItemStack stack, int light,
+                          Vector3f hand, float yaw, float pitch, float roll, float scale) {
+        m.push();
+        m.translate(hand.x, hand.y, hand.z);
+        m.multiply(new Quaternionf().rotationYXZ((float) Math.toRadians(yaw), (float) Math.toRadians(pitch),
+                (float) Math.toRadians(roll)));
+        m.scale(scale, scale, scale);
+        m.translate(0f, GRIP_SHIFT, 0f);
+        MinecraftClient.getInstance().getItemRenderer().renderItem(p, stack, ModelTransformationMode.NONE, false, m, vc,
+                p.getWorld(), light, OverlayTexture.DEFAULT_UV, p.getId());
+        m.pop();
+    }
+
+    /**
+     * Оружие в правой руке во время паркура (подкат, кувырок, прыжок через препятствие, бег по стене).
+     * Поза зависит от состояния. Для висения и подтягивания руки заняты, там оружия нет.
+     */
+    static void drawHeld(MatrixStack m, VertexConsumerProvider vc, ClientPlayerEntity p, int light, Vector3f hand,
+                         dev.parkour.ParkourState st) {
+        ItemStack stack = p.getMainHandStack();
+        if (stack.isEmpty() || !MeleeController.holding(p)) return;
+        MeleeProfile prof = ((dev.parkour.melee.MeleeWeaponItem) stack.getItem()).profile;
+        float pitch, roll, yaw = 0f;
+        switch (st) {
+            case SLIDE -> { pitch = -50f; roll = -10f; }
+            case ROLL -> { pitch = -70f; roll = 20f; }
+            case VAULT -> { pitch = -60f; roll = 10f; yaw = -8f; }
+            case WALLRUN -> { pitch = -30f; roll = 8f; }
+            default -> { return; }
+        }
+        drawModel(m, vc, p, stack, light, hand, yaw, pitch, roll, prof.scale);
     }
 }
