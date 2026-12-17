@@ -2,6 +2,8 @@ package dev.parkour.mixin.client;
 
 import dev.parkour.client.CameraEffects;
 import dev.parkour.client.FirstPersonArms;
+import dev.parkour.client.MeleeController;
+import dev.parkour.client.MeleeRenderer;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.render.VertexConsumerProvider;
 import net.minecraft.client.render.item.HeldItemRenderer;
@@ -18,6 +20,11 @@ public abstract class HeldItemRendererMixin {
             at = @At("HEAD"), cancellable = true)
     private void parkour$arms(float tickDelta, MatrixStack matrices, VertexConsumerProvider.Immediate consumers,
                               ClientPlayerEntity player, int light, CallbackInfo ci) {
+        if (MeleeController.active(player)) { // оружие ближнего боя: своя рука и свои анимации
+            MeleeRenderer.render(tickDelta, matrices, consumers, player, light);
+            ci.cancel();
+            return;
+        }
         if (FirstPersonArms.shouldReplaceHands(player)) {
             FirstPersonArms.render(tickDelta, matrices, consumers, player, light);
             ci.cancel();

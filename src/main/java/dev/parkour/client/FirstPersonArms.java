@@ -155,7 +155,7 @@ public final class FirstPersonArms {
         return new Vector3f(hand).sub(0.38f * s, -0.75f, 0.1f);
     }
 
-    private static void draw(PlayerEntityRenderer renderer, MatrixStack m, VertexConsumerProvider vc,
+    static void draw(PlayerEntityRenderer renderer, MatrixStack m, VertexConsumerProvider vc,
                              ClientPlayerEntity p, int light, int s, Vector3f hand, Vector3f dir, float twist) {
         m.push();
         m.translate(hand.x, hand.y, hand.z);

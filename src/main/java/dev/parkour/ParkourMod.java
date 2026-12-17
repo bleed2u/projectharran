@@ -1,5 +1,7 @@
 package dev.parkour;
 
+import dev.parkour.melee.MeleeItems;
+import dev.parkour.melee.MeleeServer;
 import dev.parkour.mixin.ServerPlayNetworkHandlerAccessor;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.networking.v1.PacketByteBufs;
@@ -15,6 +17,8 @@ public class ParkourMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        MeleeItems.register();
+        MeleeServer.register();
         ServerPlayNetworking.registerGlobalReceiver(ROLL_PACKET, (server, player, handler, buf, sender) ->
                 server.execute(() -> ((ParkourHolder) player).parkour$armRoll()));
 

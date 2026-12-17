@@ -1,23 +1,20 @@
 plugins { id 'fabric-loom' version '1.7.4' }
 
-version = '0.1.0'
+version = '0.5.0'
 group = 'dev.parkour'
 
 repositories {
-    maven {
-        name = "KosmX's maven"
-        url = 'https://maven.kosmx.dev/'
-    }
+    maven { url = 'https://maven.kosmx.dev/' }
 }
 
 dependencies {
+    // include: библиотеки вкладываются в jar мода, отдельно ставить их не нужно
+    include modImplementation('dev.kosmx.player-anim:player-animation-lib-fabric:1.0.2-rc1+1.20')
+    include modImplementation('io.github.kosmx.bendy-lib:bendy-lib-fabric:4.0.0')
     minecraft 'com.mojang:minecraft:1.20.1'
     mappings 'net.fabricmc:yarn:1.20.1+build.10:v2'
     modImplementation 'net.fabricmc:fabric-loader:0.16.10'
     modImplementation 'net.fabricmc.fabric-api:fabric-api:0.92.2+1.20.1'
-
-    // Player Animator API used by ParkourClient and ParkourAnimation.
-    include modImplementation('dev.kosmx.player-anim:player-animation-lib-fabric:1.0.2-rc1+1.20')
 }
 
 java { toolchain { languageVersion = JavaLanguageVersion.of(17) } }

@@ -5,5 +5,13 @@
   "menu.parkour.single": "ОДИНОЧНАЯ ИГРА",
   "menu.parkour.multi": "СЕТЕВАЯ ИГРА",
   "menu.parkour.options": "НАСТРОЙКИ",
-  "menu.parkour.quit": "ВЫХОД"
+  "menu.parkour.quit": "ВЫХОД",
+  "item.parkour.machete": "Мачете",
+  "item.parkour.baseball_bat": "Бейсбольная бита",
+  "entity.parkour.thrown_weapon": "Брошенное оружие",
+  "key.parkour.throw": "Бросить оружие",
+  "tooltip.parkour.melee.hit": "ЛКМ: удар, зажать: сильный удар",
+  "tooltip.parkour.melee.block": "ПКМ (держать): блок",
+  "tooltip.parkour.melee.shove": "Блок + ЛКМ: толчок",
+  "tooltip.parkour.melee.throw": "V: бросок"
 }

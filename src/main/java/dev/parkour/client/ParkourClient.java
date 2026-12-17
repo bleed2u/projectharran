@@ -3,6 +3,8 @@ package dev.parkour.client;
 import dev.parkour.ParkourHolder;
 import dev.parkour.ParkourMod;
 import dev.parkour.ParkourState;
+import dev.parkour.melee.MeleeItems;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import dev.kosmx.playerAnim.minecraftApi.PlayerAnimationAccess;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.api.ClientModInitializer;
@@ -20,7 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 public class ParkourClient implements ClientModInitializer {
-    public static KeyBinding slideKey;
+    public static KeyBinding slideKey, throwKey;
 
     public static boolean runHeld() {
         return MinecraftClient.getInstance().options.sprintKey.isPressed();
@@ -30,6 +32,10 @@ public class ParkourClient implements ClientModInitializer {
     public void onInitializeClient() {
         slideKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.parkour.slide", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, "category.parkour"));
+
+        throwKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.parkour.throw", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, "category.parkour"));
+        EntityRendererRegistry.register(MeleeItems.THROWN, ThrownWeaponRenderer::new);
 
         BodyRenderer.register();
         PlayerAnimationAccess.REGISTER_ANIMATION_EVENT.register((player, stack) ->
@@ -47,6 +53,7 @@ public class ParkourClient implements ClientModInitializer {
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             setupKeys(mc);
+            MeleeController.tick(mc);
             if (mc.currentScreen instanceof TitleScreen) mc.setScreen(new HaranMenuScreen());
             if (mc.player != null && !mc.isPaused()) {
                 CameraEffects.tick(mc.player);

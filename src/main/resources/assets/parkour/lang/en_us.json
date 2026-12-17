@@ -5,5 +5,13 @@
   "menu.parkour.single": "SINGLEPLAYER",
   "menu.parkour.multi": "MULTIPLAYER",
   "menu.parkour.options": "SETTINGS",
-  "menu.parkour.quit": "QUIT GAME"
+  "menu.parkour.quit": "QUIT GAME",
+  "item.parkour.machete": "Machete",
+  "item.parkour.baseball_bat": "Baseball Bat",
+  "entity.parkour.thrown_weapon": "Thrown Weapon",
+  "key.parkour.throw": "Throw weapon",
+  "tooltip.parkour.melee.hit": "LMB: strike, hold to charge a heavy blow",
+  "tooltip.parkour.melee.block": "RMB (hold): block",
+  "tooltip.parkour.melee.shove": "Block + LMB: shove",
+  "tooltip.parkour.melee.throw": "V: throw"
 }

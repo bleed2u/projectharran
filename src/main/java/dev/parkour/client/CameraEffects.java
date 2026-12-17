@@ -47,8 +47,8 @@ public final class CameraEffects {
     public static float roll(float td) {
         float step = MathHelper.sin(MathHelper.lerp(td, prevPhase, phase));
         float a = MathHelper.lerp(td, prevAmount, amount);
-        return (MathHelper.lerp(td, prevRoll, roll) + step * a * a * 1.1f * ParkourConfig.CAMERA_SHAKE)
-                * ParkourConfig.CAMERA_TILT;
+        return (MathHelper.lerp(td, prevRoll, roll) + step * a * a * 1.1f * ParkourConfig.CAMERA_SHAKE
+                + MeleeController.cameraRoll(td)) * ParkourConfig.CAMERA_TILT;
     }
 
     /** Положительное значение опускает взгляд. */
@@ -63,6 +63,6 @@ public final class CameraEffects {
                     ? 360f * t * t * (3 - 2 * t)
                     : 35f * MathHelper.sin(t * MathHelper.PI);
         }
-        return bob + MathHelper.lerp(td, prevDip, dip) + MathHelper.lerp(td, prevLean, lean);
+        return bob + MathHelper.lerp(td, prevDip, dip) + MathHelper.lerp(td, prevLean, lean) + MeleeController.cameraPitch(td);
     }
 }
