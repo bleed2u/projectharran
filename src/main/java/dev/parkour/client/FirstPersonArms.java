@@ -24,7 +24,7 @@ public final class FirstPersonArms {
     public static boolean shouldReplaceHands(ClientPlayerEntity p) {
         ParkourController c = ParkourController.INSTANCE;
         if (p.isInvisible()) return false;
-        if (c.state != ParkourState.NONE || c.leaping) return true;
+        if (c.state != ParkourState.NONE || c.leaping || c.boosting) return true;
         boolean empty = p.getMainHandStack().isEmpty() && p.getOffHandStack().isEmpty();
         return empty && !p.handSwinging && CameraEffects.amount > 0.6f;
     }
@@ -119,10 +119,10 @@ public final class FirstPersonArms {
                     }
                 }
                 default -> {
-                  if (c.leaping) { // усиленный прыжок: обе руки вынесены вперёд и в стороны, чуть дрожат
-                    float wob = MathHelper.sin(time * 0.9f + s) * 0.03f;
-                    hand = new Vector3f(0.46f * s, -0.18f + wob, -0.78f);
-                    dir.set(-0.1f * s, 0.3f, -0.95f);
+                  if (c.leaping || c.boosting) { // быстрый бег и полёт: руки гребут по кругу, как при падении
+                    float ph = time * (c.leaping ? 0.45f : 0.6f) + (s > 0 ? 0f : MathHelper.PI);
+                    hand = new Vector3f(0.5f * s, -0.42f + 0.3f * MathHelper.sin(ph), -0.62f - 0.34f * MathHelper.cos(ph));
+                    dir = fromShoulder(hand, s);
                   } else {
                     // бег: кисти по очереди выходят вперёд-вверх из нижних углов
                     float a = Math.min(1, MathHelper.lerp(td, CameraEffects.prevAmount, CameraEffects.amount));
