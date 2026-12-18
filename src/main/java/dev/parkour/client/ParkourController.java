@@ -25,12 +25,24 @@ public final class ParkourController {
     public Probe.Ledge ledge;         // край, за который держимся
     public int wallSide;              // +1 стена слева, -1 справа
     public boolean running;
+    /** Ускоренный бег (Ctrl) и усиленный прыжок вперёд. */
+    public boolean boosting, leaping;
+    private int leapAge;
+    // перекладина
+    public double swingAngle, swingVel;
+    public Vec3d swingDir = Vec3d.ZERO;
+    private SwingBars.Bar bar;
+    private net.minecraft.util.math.BlockPos lastBar;
+    private int lastBarCd;
+    private double swingAlong;
+    private Direction wallDirAbs;
+    private Vec3d wallRunDir = Vec3d.ZERO;
 
     private Vec3d from, to;
     private Direction climbDir;
     private boolean forwardWas, groundWas;
     private int jumpBuffer, coyote, leapTimer, climbTicks;
-    private double lastSpeed;
+    private double lastSpeed, airVy;
     private boolean runWas;
     private int rollWindow, rollCooldown;
     private double peakY;
@@ -42,6 +54,7 @@ public final class ParkourController {
 
     private void set(ClientPlayerEntity p, ParkourState next) {
         if (state != next) ticks = 0;
+        if (next != ParkourState.NONE) boosting = false;
         state = next;
         ((ParkourHolder) p).parkour$setState(next);
         send(next);
@@ -82,7 +95,7 @@ public final class ParkourController {
         if (p.isOnGround()) coyote = 5; else if (coyote > 0) coyote--;
         if (leapTimer > 0) leapTimer--;
         // кувырок: нажать бег (Shift) незадолго до удара о землю
-        boolean run = ParkourClient.runHeld();
+        boolean run = ParkourClient.runKeyDown();
         if (rollWindow > 0) rollWindow--;
         if (rollCooldown > 0) rollCooldown--;
         if (run && !runWas && !p.isOnGround() && p.getVelocity().y < -0.1 && rollCooldown == 0) {
@@ -106,6 +119,7 @@ public final class ParkourController {
             case CLIMB -> tickClimb(p, jumpPressed);
             case HANG -> tickHang(p, jumpPressed, forwardPressed, slide);
             case WALLRUN -> tickWallrun(p, jumpPressed);
+            case SWING -> tickSwing(p, jumpPressed);
             case ROLL -> tickRoll(p);
             default -> tickFree(p, jumpPressed, slidePressed, slide);
         }
@@ -123,9 +137,25 @@ public final class ParkourController {
         double speed = v.horizontalLength();
         Direction dir = p.getHorizontalFacing();
         boolean ground = p.isOnGround();
+        if (lastBarCd > 0) lastBarCd--;
+        // перекладина: прыгнул так, что руки оказались у неё, - цепляемся
+        if (state == ParkourState.NONE && !ground && !p.isSneaking() && v.y < 0.5) {
+            SwingBars.Bar b = SwingBars.find(p, lastBarCd > 0 ? lastBar : null);
+            if (b != null) {
+                startSwing(p, b);
+                return;
+            }
+        }
         running = ParkourClient.runHeld() && fwd > 0 && !p.isSneaking() && p.getHungerManager().getFoodLevel() > 6
                 && !Stamina.I.exhausted;   // выдохся - бегать нельзя
         p.setSprinting(running);
+        boosting = running && ground && ParkourClient.boostHeld() && Stamina.I.canAct() && state == ParkourState.NONE
+                && v.horizontalLength() > 0.15;
+        if (boosting) Stamina.I.drain(Stamina.DRAIN_BOOST);
+        if (leaping) {
+            leapAge++;
+            if (ground && leapAge > 3) leaping = false;
+        }
 
         // Препятствия: только по пробелу (нажатие чуть заранее тоже засчитывается)
         if (jumpBuffer > 0 && fwd > 0 && !p.isSneaking() && state != ParkourState.SLIDE) {
@@ -156,10 +186,18 @@ public final class ParkourController {
         }
 
         // Бег по стене
-        if (!ground && running && speed > 0.2 && v.y < 0.15 && v.y > -0.5) {
+        if (!ground && (running || fwd > 0) && speed > 0.2 && v.y < 0.2 && v.y > -0.5) {
             int s = wallAt(p);
             if (s != 0 && s != lastWallSide) {
                 wallSide = s;
+                Direction f0 = p.getHorizontalFacing();
+                wallDirAbs = s > 0 ? f0.rotateYCounterclockwise() : f0.rotateYClockwise();
+                Vec3d hv = new Vec3d(v.x, 0, v.z);
+                double nx0 = wallDirAbs.getOffsetX(), nz0 = wallDirAbs.getOffsetZ();
+                double d0 = hv.x * nx0 + hv.z * nz0;
+                Vec3d alongV = new Vec3d(hv.x - nx0 * d0, 0, hv.z - nz0 * d0);
+                wallRunDir = alongV.lengthSquared() < 1e-4 ? Vec3d.fromPolar(0, p.getYaw()) : alongV.normalize();
+                leaping = false;
                 p.setVelocity(v.x, Math.max(v.y, 0.12), v.z);
                 set(p, ParkourState.WALLRUN);
                 return;
@@ -184,12 +222,24 @@ public final class ParkourController {
 
         double mult = p.getAttributeValue(EntityAttributes.GENERIC_MOVEMENT_SPEED) / 0.1;
         if (p.isSprinting()) mult /= 1.3;
-        double max = (running ? RUN_SPEED : WALK_SPEED) * mult;
+        double max = (boosting ? BOOST_SPEED : running ? RUN_SPEED : WALK_SPEED) * mult;
         if (p.isSneaking() || p.isCrawling()) max = 0.065 * mult;
         if (fwd < 0) max *= 0.75;
         if (p.isUsingItem()) max *= 0.4;
 
         Vec3d h = new Vec3d(v.x, 0, v.z);
+        if (!ground) airVy = v.y;
+        // усиленный прыжок: прыжок во время ускорения бросает вперёд по длинной дуге
+        if (ground && v.y > 0.3 && state == ParkourState.NONE && ParkourClient.boostHeld() && running
+                && !leaping && Stamina.I.canAct()) {
+            Vec3d dirV = wish.lengthSquared() > 0 ? wish.normalize() : forward;
+            h = dirV.multiply(LEAP_SPEED);
+            v = new Vec3d(v.x, LEAP_UP, v.z);
+            leaping = true;
+            leapAge = 0;
+            Stamina.I.spend(Stamina.COST_LEAP);
+            CameraEffects.impulse(-3.5f);
+        }
         // ванильный рывок при прыжке с разбега убираем
         if (ground && v.y > 0.3 && h.length() > Math.max(lastSpeed, max)) {
             h = h.normalize().multiply(Math.max(lastSpeed, max));
@@ -198,6 +248,7 @@ public final class ParkourController {
         if (ground && !groundWas && state == ParkourState.NONE) {
             if (wish.lengthSquared() == 0) h = h.multiply(0.2);
             else if (h.length() > max) h = h.normalize().multiply(max);
+            if (airVy < -0.55 && state == ParkourState.NONE) h = h.multiply(0.55);   // тяжёлое приземление гасит скорость
         }
         if (state == ParkourState.SLIDE) {
             h = h.multiply(SLIDE_FRICTION).add(wish.multiply(0.004));
@@ -214,7 +265,7 @@ public final class ParkourController {
             double cap = Math.max(h.length(), max);
             h = h.add(wish.multiply(AIR_CONTROL));
             if (h.length() > cap) h = h.normalize().multiply(cap);
-        } else {
+        } else if (!leaping) {
             h = h.multiply(0.92);
         }
         if (h.length() > MAX_SPEED) h = h.normalize().multiply(MAX_SPEED);
@@ -222,7 +273,7 @@ public final class ParkourController {
         p.setVelocity(h.x, v.y, h.z);
         p.move(MovementType.SELF, p.getVelocity());
         Vec3d after = p.getVelocity();
-        double gravity = after.y <= 0 && p.hasStatusEffect(StatusEffects.SLOW_FALLING) ? 0.01 : 0.08;
+        double gravity = after.y <= 0 && p.hasStatusEffect(StatusEffects.SLOW_FALLING) ? 0.01 : leaping && after.y < 0.1 ? 0.05 : 0.08;
         p.setVelocity(after.x, (after.y - gravity) * 0.98, after.z);
     }
 
@@ -373,9 +424,13 @@ public final class ParkourController {
     }
 
     private void tickWallrun(ClientPlayerEntity p, boolean jumpPressed) {
-        Direction f = p.getHorizontalFacing();
-        Direction wall = wallSide > 0 ? f.rotateYCounterclockwise() : f.rotateYClockwise();
+        // направление и сторона стены запомнены при входе: поворот камеры бег не прерывает
+        Direction wall = wallDirAbs;
         Vec3d v = p.getVelocity();
+        if (wall == null) {
+            set(p, ParkourState.NONE);
+            return;
+        }
         if (jumpPressed) {
             Vec3d look = Vec3d.fromPolar(0, p.getYaw());
             p.setVelocity(look.x * 0.3 - wall.getOffsetX() * 0.28, 0.44, look.z * 0.3 - wall.getOffsetZ() * 0.28);
@@ -383,18 +438,97 @@ public final class ParkourController {
             set(p, ParkourState.NONE);
             return;
         }
-        if (ticks > WALLRUN_TICKS || p.isOnGround() || p.input.movementForward <= 0
-                || !Probe.wall(p, wall, 0.3) || v.horizontalLength() < 0.12) {
+        if (ticks > WALLRUN_TICKS || p.isOnGround() || !Probe.wall(p, wall, 0.3) || p.isSneaking()) {
             lastWallSide = wallSide;
             set(p, ParkourState.NONE);
             return;
         }
-        // скорость вдоль стены, с лёгким прижимом к ней
-        Vec3d look = Vec3d.fromPolar(0, p.getYaw());
         double nx = wall.getOffsetX(), nz = wall.getOffsetZ();
-        double dot = look.x * nx + look.z * nz;
-        Vec3d along = new Vec3d(look.x - nx * dot, 0, look.z - nz * dot).normalize().multiply(RUN_SPEED);
+        Vec3d along = wallRunDir.multiply(RUN_SPEED);
         p.setVelocity(along.x + nx * 0.05, v.y - 0.012, along.z + nz * 0.05);
         p.move(MovementType.SELF, p.getVelocity());
+    }
+
+    // ---- Перекладина: маятник вокруг оси, руки наверху ----
+    private static final double SWING_K = 0.045, SWING_DAMP = 0.992, SWING_PUMP = 0.010, SWING_MAX = 1.45, LAUNCH = 1.45;
+
+    private void startSwing(ClientPlayerEntity p, SwingBars.Bar b) {
+        Vec3d v = p.getVelocity();
+        Vec3d perp = b.perp();
+        double vp = v.x * perp.x + v.z * perp.z;
+        Vec3d look = Vec3d.fromPolar(0, p.getYaw());
+        double sign = Math.abs(vp) > 0.02 ? Math.signum(vp) : (look.x * perp.x + look.z * perp.z >= 0 ? 1 : -1);
+        bar = b;
+        swingDir = perp.multiply(sign);
+        boolean x = b.axis() == net.minecraft.util.math.Direction.Axis.X;
+        swingAlong = x ? p.getX() : p.getZ();
+        double rel = ((x ? p.getZ() : p.getX()) - b.perpCenter()) * sign;
+        swingAngle = Math.asin(MathHelper.clamp(rel / SwingBars.R, -0.6, 0.6));
+        swingVel = MathHelper.clamp((v.x * swingDir.x + v.z * swingDir.z) / SwingBars.R, -0.05, 0.2);
+        leaping = false;
+        boosting = false;
+        set(p, ParkourState.SWING);
+    }
+
+    private Vec3d swingTarget() {
+        boolean x = bar.axis() == net.minecraft.util.math.Direction.Axis.X;
+        double r = SwingBars.R;
+        double off = r * Math.sin(swingAngle);
+        double bx = x ? swingAlong : bar.perpCenter(), bz = x ? bar.perpCenter() : swingAlong;
+        return new Vec3d(bx + swingDir.x * off, bar.y() - r * Math.cos(swingAngle), bz + swingDir.z * off);
+    }
+
+    private void tickSwing(ClientPlayerEntity p, boolean jumpPressed) {
+        if (bar == null || !(p.getWorld().getBlockState(bar.pos()).getBlock() instanceof dev.parkour.block.SwingBarBlock)) {
+            set(p, ParkourState.NONE);
+            return;
+        }
+        float fwd = p.input.movementForward;
+        // качаемся как маятник; W раскачивает, S гасит
+        swingVel += -SWING_K * Math.sin(swingAngle) * 1.0;
+        if (fwd > 0) swingVel += SWING_PUMP * (Math.abs(swingVel) < 0.01 ? 1 : Math.signum(swingVel));
+        if (fwd < 0) swingVel *= 0.93;
+        swingVel *= SWING_DAMP;
+        swingAngle += swingVel;
+        if (Math.abs(swingAngle) > SWING_MAX) {
+            swingAngle = Math.signum(swingAngle) * SWING_MAX;
+            swingVel *= -0.3;
+        }
+
+        // отпустить: пригнуться - просто упасть, прыжок - запуск по касательной
+        if (jumpPressed) {
+            double r = SwingBars.R;
+            double vh = r * Math.cos(swingAngle) * swingVel * LAUNCH;
+            double vy = r * Math.sin(swingAngle) * swingVel * LAUNCH;
+            double hs = Math.max(Math.abs(vh), 0.0);
+            double dirSign = vh >= 0 ? 1 : -1;
+            if (hs < 0.25) hs = 0.25; // почти не качался: обычный прыжок с перекладины
+            p.setVelocity(swingDir.x * hs * dirSign, vy + 0.22, swingDir.z * hs * dirSign);
+            lastBar = bar.pos();
+            lastBarCd = 10;
+            leaping = true;
+            leapAge = 0;
+            CameraEffects.impulse(-3f);
+            set(p, ParkourState.NONE);
+            return;
+        }
+        if (p.isSneaking() || (p.isOnGround() && ticks > 6)) {
+            lastBar = bar.pos();
+            lastBarCd = 10;
+            p.setVelocity(swingDir.x * swingVel * 0.5, 0, swingDir.z * swingVel * 0.5);
+            set(p, ParkourState.NONE);
+            return;
+        }
+
+        Vec3d delta = swingTarget().subtract(p.getPos());
+        if (delta.length() > 0.6) delta = delta.normalize().multiply(0.6);
+        p.setVelocity(delta);
+        p.move(MovementType.SELF, delta);
+        if (p.horizontalCollision || p.verticalCollision) { // упёрлись в стену или пол: отскок и пересчёт угла
+            swingVel *= -0.35;
+            boolean x = bar.axis() == net.minecraft.util.math.Direction.Axis.X;
+            double rel = ((x ? p.getZ() : p.getX()) - bar.perpCenter()) * (swingDir.x + swingDir.z);
+            swingAngle = Math.asin(MathHelper.clamp(rel / SwingBars.R, -1, 1));
+        }
     }
 }

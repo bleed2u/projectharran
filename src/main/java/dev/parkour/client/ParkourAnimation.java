@@ -100,6 +100,13 @@ public final class ParkourAnimation implements IAnimation {
                 limb(t, LL, -1.8f, 0, -0.1f, 2.3f);
                 t[DROP] = -0.3f;
             }
+            case SWING -> {
+                limb(t, RA, -2.85f, 0, -0.2f, 0.25f);
+                limb(t, LA, -2.85f, 0, 0.2f, 0.25f);
+                limb(t, RL, 0.25f, 0, 0.05f, 0.5f);
+                limb(t, LL, 0.1f, 0, -0.05f, 0.4f);
+                t[DROP] = -0.2f;
+            }
             case WALLRUN -> {
                 speed = 0.8f;
                 int side = wallSide();

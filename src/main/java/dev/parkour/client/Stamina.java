@@ -17,7 +17,7 @@ public final class Stamina {
     /** Сколько тиков полоса остаётся видна после последней траты. */
     public static final int SHOW_TICKS = 20;
 
-    public static final float COST_LIGHT = 10f, COST_SHOVE = 8f, COST_THROW = 14f;
+    public static final float COST_LIGHT = 10f, COST_SHOVE = 8f, COST_THROW = 14f, COST_LEAP = 15f, DRAIN_BOOST = 0.5f;
 
     public float value = MAX, prevValue = MAX;
     public boolean exhausted;
@@ -47,6 +47,11 @@ public final class Stamina {
         value = Math.max(0f, value - amount);
         idle = 0;
         if (value <= 0.01f) exhausted = true;
+    }
+
+    /** Постоянный расход (ускорение), в отличие от разового spend. */
+    public void drain(float amount) {
+        spend(amount);
     }
 
     public void tick() {

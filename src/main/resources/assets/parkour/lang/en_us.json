@@ -1,4 +1,6 @@
 {
+  "key.parkour.boost": "Fast run (hold)",
+  "block.parkour.swing_bar": "Swing bar",
   "key.parkour.slide": "Slide",
   "category.parkour": "Parkour",
   "menu.parkour.continue": "CONTINUE",

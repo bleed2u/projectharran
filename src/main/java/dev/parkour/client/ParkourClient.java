@@ -22,16 +22,46 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 public class ParkourClient implements ClientModInitializer {
-    public static KeyBinding slideKey, throwKey;
+    public static KeyBinding slideKey, throwKey, boostKey;
 
+    // Shift: быстрое нажатие включает постоянный бег (пока идёшь вперёд), удержание работает как раньше
+    private static boolean keyDown, latched;
+    private static long pressedAt;
+    private static final long TAP_MS = 250;
+
+    /** Бежим: Shift удерживается или бег включён нажатием. */
     public static boolean runHeld() {
-        return MinecraftClient.getInstance().options.sprintKey.isPressed();
+        return keyDown || latched;
+    }
+
+    /** Физическое состояние клавиши Shift: для кувырка нужен именно момент нажатия. */
+    public static boolean runKeyDown() {
+        return keyDown;
+    }
+
+    public static boolean boostHeld() {
+        return boostKey != null && boostKey.isPressed();
+    }
+
+    private static void tickRun(MinecraftClient mc) {
+        boolean down = mc.options.sprintKey.isPressed();
+        long now = System.currentTimeMillis();
+        if (down && !keyDown) pressedAt = now;
+        if (!down && keyDown && now - pressedAt < TAP_MS) latched = !latched;
+        keyDown = down;
+        // постоянный бег выключается, когда отпустили W, присели или открыли экран
+        if (mc.player == null || mc.currentScreen != null || mc.player.input.movementForward <= 0 || mc.player.isSneaking()) {
+            latched = false;
+        }
     }
 
     @Override
     public void onInitializeClient() {
         slideKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.parkour.slide", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_ALT, "category.parkour"));
+
+        boostKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.parkour.boost", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_LEFT_CONTROL, "category.parkour"));
 
         throwKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
                 "key.parkour.throw", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_V, "category.parkour"));
@@ -54,6 +84,7 @@ public class ParkourClient implements ClientModInitializer {
         HudRenderer.register();
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             setupKeys(mc);
+            tickRun(mc);
             if (mc.player == null) Stamina.I.reset(); else if (!mc.isPaused()) Stamina.I.tick();
             MeleeController.tick(mc);
             if (mc.currentScreen instanceof TitleScreen) mc.setScreen(new HaranMenuScreen());
@@ -74,10 +105,23 @@ public class ParkourClient implements ClientModInitializer {
     private void setupKeys(MinecraftClient mc) {
         if (checked) return;
         checked = true;
+        // Ctrl теперь ускорение, поэтому присед переезжает на C (один раз, если стоял на Ctrl)
+        Path v2 = FabricLoader.getInstance().getConfigDir().resolve("parkour_keys_v2");
+        if (!Files.exists(v2)) {
+            if (mc.options.sneakKey.getBoundKeyTranslationKey().equals("key.keyboard.left.control")) {
+                mc.options.sneakKey.setBoundKey(InputUtil.fromTranslationKey("key.keyboard.c"));
+                KeyBinding.updateKeysByCode();
+                mc.options.write();
+            }
+            try {
+                Files.createFile(v2);
+            } catch (IOException ignored) {
+            }
+        }
         Path marker = FabricLoader.getInstance().getConfigDir().resolve("parkour_keys_set");
         if (Files.exists(marker)) return;
         mc.options.sprintKey.setBoundKey(InputUtil.fromTranslationKey("key.keyboard.left.shift"));
-        mc.options.sneakKey.setBoundKey(InputUtil.fromTranslationKey("key.keyboard.left.control"));
+        mc.options.sneakKey.setBoundKey(InputUtil.fromTranslationKey("key.keyboard.c"));
         mc.options.getAutoJump().setValue(false);
         KeyBinding.updateKeysByCode();
         mc.options.write();

@@ -17,6 +17,7 @@ public class ParkourMod implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        dev.parkour.block.SwingBarBlock.register();
         MeleeItems.register();
         MeleeServer.register();
         ServerPlayNetworking.registerGlobalReceiver(ROLL_PACKET, (server, player, handler, buf, sender) ->

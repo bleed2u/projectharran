@@ -1,0 +1,6 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": ["###"],
+  "key": { "#": { "item": "minecraft:iron_ingot" } },
+  "result": { "item": "parkour:swing_bar", "count": 2 }
+}

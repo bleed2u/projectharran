@@ -24,7 +24,7 @@ public final class FirstPersonArms {
     public static boolean shouldReplaceHands(ClientPlayerEntity p) {
         ParkourController c = ParkourController.INSTANCE;
         if (p.isInvisible()) return false;
-        if (c.state != ParkourState.NONE) return true;
+        if (c.state != ParkourState.NONE || c.leaping) return true;
         boolean empty = p.getMainHandStack().isEmpty() && p.getOffHandStack().isEmpty();
         return empty && !p.handSwinging && CameraEffects.amount > 0.6f;
     }
@@ -84,6 +84,13 @@ public final class FirstPersonArms {
                     hand = onLedge(mc, c, 0.15, -s * 0.32);
                     dir = fromShoulder(hand, s);
                 }
+                case SWING -> { // обе руки наверху держатся за перекладину
+                    Vec3d lk = Vec3d.fromPolar(0, p.getYaw());
+                    double along = c.swingDir.x * lk.x + c.swingDir.z * lk.z;
+                    float z = MathHelper.clamp(-0.12f + (float) (0.5 * along * Math.sin(c.swingAngle)), -0.85f, 0.2f);
+                    hand = new Vector3f(0.28f * s, (float) (2.0 * Math.cos(c.swingAngle) - 1.62) - 0.02f, z);
+                    dir.set(-0.05f * s, 0.95f, -0.3f);
+                }
                 case CLIMB -> {
                     float w = MathHelper.sin(time * 0.75f) * s;
                     hand = new Vector3f(0.33f * s, -0.02f + 0.28f * w, -0.68f);
@@ -112,6 +119,11 @@ public final class FirstPersonArms {
                     }
                 }
                 default -> {
+                  if (c.leaping) { // усиленный прыжок: обе руки вынесены вперёд и в стороны, чуть дрожат
+                    float wob = MathHelper.sin(time * 0.9f + s) * 0.03f;
+                    hand = new Vector3f(0.46f * s, -0.18f + wob, -0.78f);
+                    dir.set(-0.1f * s, 0.3f, -0.95f);
+                  } else {
                     // бег: кисти по очереди выходят вперёд-вверх из нижних углов
                     float a = Math.min(1, MathHelper.lerp(td, CameraEffects.prevAmount, CameraEffects.amount));
                     float w = MathHelper.sin(phase) * s;
@@ -119,6 +131,7 @@ public final class FirstPersonArms {
                     hand = new Vector3f(s * (0.44f - 0.07f * w),
                             -0.78f + run * (0.34f + 0.17f * w), -0.62f - 0.17f * w);
                     dir.set(-0.3f * s, 0.55f + 0.25f * w, -0.75f);
+                  }
                 }
             }
             // плавный переход между позами; на краю рука приклеена к блоку

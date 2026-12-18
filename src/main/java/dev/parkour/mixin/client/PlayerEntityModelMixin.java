@@ -17,15 +17,16 @@ public abstract class PlayerEntityModelMixin {
         PlayerEntityModel<?> m = (PlayerEntityModel<?>) (Object) this;
         if (!BodyRenderer.rendering) return;
         boolean slide = ParkourController.INSTANCE.state == ParkourState.SLIDE;
+        boolean leap = ParkourController.INSTANCE.leaping;
         m.head.visible = m.hat.visible = false;
-        if (slide) {
+        if (slide || leap) {
             m.body.visible = m.jacket.visible = false;
-            m.rightLeg.pitch = -1.5f;
-            m.leftLeg.pitch = -1.3f;
+            m.rightLeg.pitch = slide ? -1.5f : -1.2f;
+            m.leftLeg.pitch = slide ? -1.3f : -0.7f;
             m.rightPants.copyTransform(m.rightLeg);
             m.leftPants.copyTransform(m.leftLeg);
         }
-        if (BodyRenderer.hideRightArm || slide) m.rightArm.visible = m.rightSleeve.visible = false;
-        if (BodyRenderer.hideLeftArm || slide) m.leftArm.visible = m.leftSleeve.visible = false;
+        if (BodyRenderer.hideRightArm || slide || leap) m.rightArm.visible = m.rightSleeve.visible = false;
+        if (BodyRenderer.hideLeftArm || slide || leap) m.leftArm.visible = m.leftSleeve.visible = false;
     }
 }

@@ -1,0 +1,6 @@
+{
+  "variants": {
+    "axis=x": { "model": "parkour:block/swing_bar" },
+    "axis=z": { "model": "parkour:block/swing_bar", "y": 90 }
+  }
+}

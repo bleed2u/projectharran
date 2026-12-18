@@ -1,4 +1,6 @@
 {
+  "key.parkour.boost": "Ускорение (удерживать)",
+  "block.parkour.swing_bar": "Перекладина",
   "key.parkour.slide": "Подкат",
   "category.parkour": "Паркур",
   "menu.parkour.continue": "ПРОДОЛЖИТЬ",

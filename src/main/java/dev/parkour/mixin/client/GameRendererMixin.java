@@ -20,6 +20,13 @@ public abstract class GameRendererMixin {
         matrices.multiply(RotationAxis.POSITIVE_X.rotationDegrees(CameraEffects.pitch(tickDelta)));
     }
 
+    /** Угол обзора растёт на бегу и в подкате. */
+    @Inject(method = "getFov", at = @At("RETURN"), cancellable = true, require = 0)
+    private void parkour$fov(net.minecraft.client.render.Camera camera, float tickDelta, boolean changingFov,
+                             org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Double> cir) {
+        if (changingFov) cir.setReturnValue(cir.getReturnValue() + CameraEffects.fovBonus(tickDelta));
+    }
+
     /** Ванильное покачивание заменено своим. */
     @Inject(method = "bobView", at = @At("HEAD"), cancellable = true)
     private void parkour$noVanillaBob(MatrixStack matrices, float tickDelta, CallbackInfo ci) {
