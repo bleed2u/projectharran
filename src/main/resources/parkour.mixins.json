@@ -2,7 +2,7 @@
   "required": true,
   "package": "dev.parkour.mixin",
   "compatibilityLevel": "JAVA_17",
-  "mixins": ["PlayerEntityMixin", "ServerPlayNetworkHandlerAccessor"],
-  "client": ["client.TravelMixin", "client.GameRendererMixin", "client.HeldItemRendererMixin", "client.PlayerEntityModelMixin", "client.ArmorFeatureRendererMixin", "client.HeldItemFeatureRendererMixin", "client.LivingEntityLeanMixin", "client.ClientPlayerInteractionManagerMixin", "client.InGameHudMixin"],
+  "mixins": ["PlayerEntityMixin", "ServerPlayNetworkHandlerAccessor", "ItemEntityMixin"],
+  "client": ["client.TravelMixin", "client.GameRendererMixin", "client.HeldItemRendererMixin", "client.PlayerEntityModelMixin", "client.ArmorFeatureRendererMixin", "client.HeldItemFeatureRendererMixin", "client.LivingEntityLeanMixin", "client.ClientPlayerInteractionManagerMixin", "client.InGameHudMixin", "client.MinecraftClientMixin", "client.ItemEntityRendererMixin"],
   "injectors": { "defaultRequire": 1 }
 }

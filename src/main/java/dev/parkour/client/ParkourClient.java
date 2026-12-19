@@ -85,6 +85,7 @@ public class ParkourClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
             setupKeys(mc);
             tickRun(mc);
+            ItemPickupClient.tick(mc);
             if (mc.player == null) Stamina.I.reset(); else if (!mc.isPaused()) Stamina.I.tick();
             MeleeController.tick(mc);
             if (mc.currentScreen instanceof TitleScreen) mc.setScreen(new HaranMenuScreen());

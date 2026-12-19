@@ -57,11 +57,11 @@ public final class MeleeProfile {
 
     /** Мачете: быстрое, лёгкое, широкая дуга. */
     public static final MeleeProfile MACHETE = new MeleeProfile(Style.SLASH,
-            7, 3, 11, 4, 6, 18, 1.4f, 2.0f, 0.4f, 0.0f, 0.0f, 3.4f, 0.95f, 0.9f);
+            7, 3, 11, 4, 6, 18, 1.4f, 2.0f, 0.4f, 0.0f, 0.0f, 3.4f, 0.48f, 0.9f);
 
     /** Бита: медленнее, тяжелее, сильно отбрасывает. */
     public static final MeleeProfile BAT = new MeleeProfile(Style.SMASH,
-            9, 4, 14, 6, 7, 22, 1.5f, 2.3f, 0.7f, 0.0f, 0.0f, 3.5f, 1.0f, 0.8f);
+            9, 4, 14, 6, 7, 22, 1.5f, 2.3f, 0.7f, 0.0f, 0.0f, 3.5f, 0.85f, 0.8f);
 
     /** Множитель урона сильного удара при заряде 0..1. */
     public float heavyMult(float charge) {

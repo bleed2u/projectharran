@@ -1,6 +1,7 @@
 {
   "key.parkour.boost": "Fast run (hold)",
   "block.parkour.swing_bar": "Swing bar",
+  "hud.parkour.pickup": "Right click: pick up %s x%s",
   "key.parkour.slide": "Slide",
   "category.parkour": "Parkour",
   "menu.parkour.continue": "CONTINUE",

@@ -64,7 +64,10 @@ public class ThrownWeaponEntity extends ThrownItemEntity {
     private void dropAndDiscard() {
         boolean creative = getOwner() instanceof PlayerEntity p && p.getAbilities().creativeMode;
         if (!creative) {
-            ItemEntity drop = new ItemEntity(getWorld(), getX(), getY(), getZ(), getStack().copy());
+            Vec3d vel = getVelocity();
+            Vec3d back = vel.lengthSquared() > 1e-6 ? vel.normalize().multiply(-0.25) : Vec3d.ZERO;
+            ItemEntity drop = new ItemEntity(getWorld(), getX() + back.x, getY() + back.y, getZ() + back.z, getStack().copy());
+            drop.setVelocity(vel.multiply(0.22).add(0, 0.08, 0));   // падает по инерции броска, дальше физика ItemEntityMixin
             drop.setToDefaultPickupDelay();
             getWorld().spawnEntity(drop);
         }

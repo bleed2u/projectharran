@@ -49,14 +49,25 @@ public final class MeleeAnim {
     private static final float[] BLOCK_SMASH = {0.02f, -0.24f, -0.60f, -4f, 74f, 0f};
     private static final float[] SHOVE_THRUST = {0.10f, -0.22f, -1.00f, -8f, 84f, 0f};
 
-    // лёгкий удар мачете: из правого верхнего угла налево, и обратно при следующем
-    private static final float[] SLASH_A0 = {0.64f, -0.40f, -0.48f, -35f, -62f, 0f};
-    private static final float[] SLASH_B0 = {-0.14f, -0.46f, -0.84f, -60f, 78f, 0f};
-    private static final float[] SLASH_A1 = {-0.12f, -0.40f, -0.52f, -35f, 70f, 0f};
-    private static final float[] SLASH_B1 = {0.74f, -0.50f, -0.82f, -60f, -76f, 0f};
-    // лёгкий удар битой: замах назад и удар вниз-вперёд
-    private static final float[] SMASH_A = {0.54f, -0.10f, -0.38f, 20f, -16f, 0f};
-    private static final float[] SMASH_B = {0.22f, -0.62f, -0.96f, -105f, 6f, 0f};
+    // Варианты лёгкого удара, серия идёт по кругу: {замах, конец удара}. Поза {x, y, z, pitch, roll, yaw}.
+    // Мачете: 0 справа налево, 1 слева направо (бэкхенд), 2 косой рубящий сверху справа вниз налево, 3 выпад вперёд
+    private static final float[][][] SLASH_VAR = {
+            {{0.64f, -0.40f, -0.48f, -35f, -62f, 0f}, {-0.14f, -0.46f, -0.84f, -60f, 78f, 0f}},
+            {{-0.12f, -0.40f, -0.52f, -35f, 70f, 0f}, {0.74f, -0.50f, -0.82f, -60f, -76f, 0f}},
+            {{0.62f, 0.06f, -0.34f, -18f, -48f, 0f}, {-0.06f, -0.62f, -0.88f, -70f, 52f, 0f}},
+            {{0.30f, -0.34f, -0.18f, -78f, -8f, 0f}, {0.10f, -0.30f, -1.08f, -84f, 0f, 0f}},
+    };
+    // Бита: 0 сверху вниз, 1 горизонтально справа налево, 2 горизонтально слева направо, 3 косой удар сверху справа
+    // В горизонтальных битa лежит почти плашмя (roll около 100) и поворачивается yaw'ом вокруг вертикали.
+    private static final float[][][] SMASH_VAR = {
+            {{0.54f, -0.10f, -0.38f, 20f, -16f, 0f}, {0.22f, -0.62f, -0.96f, -105f, 6f, 0f}},
+            {{0.62f, -0.20f, -0.28f, 0f, -100f, -40f}, {-0.22f, -0.34f, -0.82f, 0f, -100f, 150f}},
+            {{-0.22f, -0.22f, -0.40f, 0f, 100f, 40f}, {0.60f, -0.34f, -0.80f, 0f, 100f, -150f}},
+            {{0.58f, 0.00f, -0.34f, 15f, -35f, 0f}, {-0.05f, -0.62f, -0.92f, -95f, 40f, 0f}},
+    };
+    /** Куда качнуть камеру в ударе (знак roll) и сила наклона вперёд, по вариантам. */
+    private static final float[] SLASH_SIDE = {1f, -1f, 1f, 0f}, SLASH_DIP = {3.6f, 3.6f, 4.4f, 5.0f};
+    private static final float[] SMASH_SIDE = {0.4f, 1.4f, -1.4f, 1f}, SMASH_DIP = {5.2f, 2.2f, 2.2f, 4.8f};
 
     // замах на полном заряде и конец сильного удара
     private static final float[] SLASH_WIND = {0.76f, -0.18f, -0.22f, -22f, -94f, 0f};
@@ -152,23 +163,17 @@ public final class MeleeAnim {
         float wind = ease(seg(p, 0, 0.22f));
         float strike = easeOut(seg(p, 0.22f, 0.55f));
         float back = ease(seg(p, 0.6f, 1f));
-        float[] a, b;
-        float side = 1;
-        if (slash) {
-            boolean alt = m.combo == 1;
-            a = alt ? SLASH_A1 : SLASH_A0;
-            b = alt ? SLASH_B1 : SLASH_B0;
-            side = alt ? -1 : 1;
-        } else {
-            a = SMASH_A;
-            b = SMASH_B;
-        }
+        int v = Math.floorMod(m.combo, MeleeMachine.COMBO);
+        float[][] var = (slash ? SLASH_VAR : SMASH_VAR)[v];
+        float[] a = var[0], b = var[1];
+        float side = (slash ? SLASH_SIDE : SMASH_SIDE)[v];
+        float dip = (slash ? SLASH_DIP : SMASH_DIP)[v];
         mix(o, a, wind);
         mix(o, b, strike);
         mix(o, slash ? IDLE_SLASH : IDLE_SMASH, back);
         float fade = 1 - back;
-        o.camRoll = (-2.2f * wind + 5.6f * strike) * fade * side * (slash ? 1 : 0.4f);
-        o.camPitch = (-0.8f * wind + (slash ? 3.6f : 5.2f) * strike) * fade;
+        o.camRoll = (-2.2f * wind + 5.6f * strike) * fade * side;
+        o.camPitch = (-0.8f * wind + dip * strike) * fade;
         o.rate = 34;
     }
 

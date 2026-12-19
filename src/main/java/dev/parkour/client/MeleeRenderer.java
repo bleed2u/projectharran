@@ -26,8 +26,8 @@ public final class MeleeRenderer {
     private static long lastNanos;
     /** Плечо относительно камеры, как в FirstPersonArms.fromShoulder. */
     private static final Vector3f SHOULDER = new Vector3f(0.38f, -0.75f, 0.1f);
-    /** Хват: у 3D-модели рукоять на высоте 3.2/16 от низа, центр модели на 8/16, значит сдвиг вверх на 0.3. */
-    private static final float GRIP_SHIFT = (8f - 3.2f) / 16f;
+    /** Хват: tools/import_bbmodel.py ставит место хвата в центр модели, дополнительный сдвиг не нужен. */
+    private static final float GRIP_SHIFT = 0f;   // у импортированных моделей хват уже в центре (8, 8, 8)
 
     public static void render(float td, MatrixStack m, VertexConsumerProvider.Immediate vc, ClientPlayerEntity p, int light) {
         MinecraftClient mc = MinecraftClient.getInstance();

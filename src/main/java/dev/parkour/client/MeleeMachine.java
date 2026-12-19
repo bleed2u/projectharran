@@ -26,8 +26,10 @@ public final class MeleeMachine {
     public int chargeTicks;
     /** Заряд 0..1 у сильного удара. */
     public float charge;
-    /** Чётность лёгких ударов: меняет сторону взмаха. */
+    /** Номер варианта лёгкого удара 0..COMBO-1: серия идёт по кругу, после паузы начинается с первого. */
     public int combo;
+    public static final int COMBO = 4;
+    private int idleTicks = 100;
     /** Событие этого тика (NONE, если ничего). */
     public int event;
 
@@ -56,6 +58,7 @@ public final class MeleeMachine {
     public void tick(MeleeProfile p, boolean attackDown, boolean useDown, boolean throwPressed) {
         event = NONE;
         ticks++;
+        idleTicks = state == State.LIGHT || state == State.HEAVY ? 0 : idleTicks + 1;
         if (cooldown > 0) cooldown--;
         if (shoveCooldown > 0) shoveCooldown--;
         if (buffer > 0) buffer--;
@@ -126,7 +129,7 @@ public final class MeleeMachine {
     }
 
     private void startLight() {
-        combo ^= 1;
+        combo = idleTicks > 14 ? 0 : (combo + 1) % COMBO;
         enter(State.LIGHT);
     }
 

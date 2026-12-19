@@ -28,7 +28,7 @@ public class ThrownWeaponRenderer extends EntityRenderer<ThrownWeaponEntity> {
         // ось +X смотрит по полёту, спрайт лежит в плоскости XY и крутится вокруг Z, как кувыркающийся нож
         m.multiply(RotationAxis.POSITIVE_Y.rotationDegrees(MathHelper.lerp(td, e.prevYaw, e.getYaw()) - 90f));
         m.multiply(RotationAxis.POSITIVE_Z.rotationDegrees(-(e.age + td) * 55f));
-        m.scale(1.5f, 1.5f, 1.5f);
+        m.scale(1.0f, 1.0f, 1.0f);
         items.renderItem(e.getStack(), ModelTransformationMode.GROUND, light, OverlayTexture.DEFAULT_UV, m, vc, e.getWorld(), e.getId());
         m.pop();
         super.render(e, yaw, td, m, vc, light);

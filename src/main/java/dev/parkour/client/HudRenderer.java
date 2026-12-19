@@ -43,6 +43,7 @@ public final class HudRenderer {
         compass(g, mc, p, w / 2, 8, td);
         slots(g, mc, p, 10, h - 34);
         stamina(g, w / 2, h - 52, td);
+        pickupHint(g, mc, w, h);
     }
 
     /** Тёмные края: градиенты от краёв к центру. */
@@ -101,6 +102,20 @@ public final class HudRenderer {
         if (p.hasStatusEffect(StatusEffects.POISON) || p.hasStatusEffect(StatusEffects.WITHER)) {
             g.fill(x + bw + 4, y, x + bw + 9, y + bh, 0xFF6BBF3A);
         }
+    }
+
+    /** Подсказка под прицелом, когда смотришь на предмет на земле. */
+    private static void pickupHint(DrawContext g, MinecraftClient mc, int w, int h) {
+        net.minecraft.entity.ItemEntity ie = ItemPickupClient.target;
+        if (ie == null) return;
+        net.minecraft.item.ItemStack st = ie.getStack();
+        net.minecraft.text.Text line = net.minecraft.text.Text.translatable("hud.parkour.pickup",
+                st.getName(), st.getCount());
+        TextRenderer tr = mc.textRenderer;
+        int tw = tr.getWidth(line);
+        int x = w / 2 - tw / 2, y = h / 2 + 12;
+        g.fill(x - 3, y - 2, x + tw + 3, y + 10, 0x88000000);
+        g.drawText(tr, line, x, y, 0xFFFFFFFF, false);
     }
 
     private static int scale(int rgb, float k) {
